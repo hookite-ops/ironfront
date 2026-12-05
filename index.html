@@ -1,0 +1,1827 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>강철 전선 · IRON FRONT</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:#05070b;overflow:hidden;font-family:'Pretendard','Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif;user-select:none;-webkit-user-select:none}
+canvas{display:block}
+.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:5;
+  background:radial-gradient(ellipse at 50% 35%,rgba(40,70,120,.55),rgba(3,5,10,.96) 70%);color:#dbe7ff}
+.ov[hidden]{display:none}
+.box{width:min(720px,92vw);text-align:center}
+.ttl{font-size:64px;font-weight:900;letter-spacing:6px;margin:0;color:#e9f1ff;text-shadow:0 0 24px rgba(90,150,255,.6),0 4px 0 #13284d}
+.sub{font-size:15px;letter-spacing:8px;color:#7fa6e6;margin:6px 0 28px}
+.btns{display:flex;gap:12px;justify-content:center;margin:18px 0 26px;flex-wrap:wrap}
+.btn{background:linear-gradient(#21406f,#122544);border:1px solid #4d7fd0;color:#e6efff;font-size:18px;font-weight:700;
+  padding:14px 26px;border-radius:6px;cursor:pointer;min-width:130px;font-family:inherit}
+.btn:hover{background:linear-gradient(#2d5797,#18325c);box-shadow:0 0 18px rgba(80,140,255,.45)}
+.btn small{display:block;font-size:12px;font-weight:400;color:#9db8e6;margin-top:3px}
+.help{display:grid;grid-template-columns:1fr 1fr;gap:6px 22px;text-align:left;font-size:13.5px;color:#a9bddf;
+  background:rgba(10,20,40,.6);border:1px solid #23395e;border-radius:8px;padding:16px 20px}
+.help b{color:#e3ecff;display:inline-block;min-width:92px}
+.res{font-size:46px;font-weight:900;margin:0 0 10px;letter-spacing:4px}
+.stats{color:#9fb6dc;font-size:15px;line-height:1.9;margin-bottom:22px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="menu" class="ov">
+  <div class="box">
+    <h1 class="ttl">강철 전선</h1>
+    <div class="sub">IRON FRONT · REAL-TIME STRATEGY</div>
+    <div style="color:#b9cbea;font-size:15px">일꾼으로 자원을 캐고, 기지를 세우고, 군대를 키워 적 사령부를 무너뜨려라.</div>
+    <div class="btns">
+      <button class="btn" data-d="0">쉬움<small>천천히 배우기</small></button>
+      <button class="btn" data-d="1">보통<small>제대로 한 판</small></button>
+      <button class="btn" data-d="2">어려움<small>빠른 러시</small></button>
+    </div>
+    <div class="help">
+      <div><b>좌클릭/드래그</b> 선택 (Shift 추가)</div>
+      <div><b>우클릭</b> 이동 · 공격 · 채취</div>
+      <div><b>A + 클릭</b> 어택땅</div>
+      <div><b>S / H</b> 정지 / 위치 사수</div>
+      <div><b>B</b> 일꾼 건설 메뉴</div>
+      <div><b>Ctrl+숫자</b> 부대 지정</div>
+      <div><b>방향키 · 화면 끝</b> 카메라 이동</div>
+      <div><b>휠</b> 확대 / 축소</div>
+      <div><b>더블클릭</b> 같은 유닛 전체 선택</div>
+      <div><b>Space</b> 마지막 경보 위치</div>
+      <div><b>T</b> 스팀팩 (연구 후)</div>
+      <div><b>O</b> 전차 공성 모드</div>
+    </div>
+  </div>
+</div>
+
+<div id="end" class="ov" hidden>
+  <div class="box">
+    <div class="res" id="endTitle">승리</div>
+    <div class="stats" id="endStats"></div>
+    <div class="btns"><button class="btn" id="again">다시 하기</button></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+// ================== 기본 설정 ==================
+const TILE = 32, MW = 96, MH = 96, WPX = MW * TILE, HPX = MH * TILE;
+const HUD_H = 210;
+const TEAM_COL = ['#4c8dff', '#ff4d4d'];
+const TEAM_MID = ['#2f62c4', '#c42f2f'];
+const TEAM_DARK = ['#173569', '#6b1414'];
+const FONT = "'Pretendard','Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif";
+
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+let SW = 0, SH = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  SW = window.innerWidth; SH = window.innerHeight;
+  cv.width = SW * DPR; cv.height = SH * DPR;
+  cv.style.width = SW + 'px'; cv.style.height = SH + 'px';
+}
+window.addEventListener('resize', resize); resize();
+
+function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+
+// ================== 데이터 ==================
+const UT = {
+  worker: { name: '일꾼', hp: 45, armor: 0, dmg: 5, range: 0.4, cd: 1.1, speed: 2.7, sight: 7, cost: [50, 0], time: 11, supply: 1, r: 7, key: 'W', from: 'hq', desc: '자원 채취와 건설' },
+  rifle: { name: '소총병', hp: 45, armor: 0, dmg: 6, range: 5, cd: 0.62, speed: 2.4, sight: 8, cost: [50, 0], time: 15, supply: 1, r: 7, key: 'M', from: 'barracks', bio: true, stim: true, desc: '기본 보병' },
+  flame: { name: '화염병', hp: 80, armor: 1, dmg: 15, range: 1.6, cd: 1.3, speed: 2.4, sight: 7, cost: [75, 25], time: 19, supply: 1, r: 8, splash: 1.0, key: 'F', from: 'barracks', req: 'academy', bio: true, stim: true, desc: '근거리 범위 공격' },
+  medic: { name: '의무병', hp: 60, armor: 1, dmg: 0, heal: 7, range: 1.8, cd: 1, speed: 2.4, sight: 9, cost: [50, 25], time: 19, supply: 1, r: 7, key: 'E', from: 'barracks', req: 'academy', bio: true, desc: '주변 보병 치료' },
+  bike: { name: '정찰 바이크', hp: 80, armor: 0, dmg: 18, range: 5, cd: 1.45, speed: 4.6, sight: 8, cost: [75, 0], time: 19, supply: 2, r: 9, key: 'V', from: 'factory', desc: '빠른 기동 유닛' },
+  tank: { name: '공성 전차', hp: 150, armor: 1, dmg: 15, range: 7, cd: 1.0, speed: 2.2, sight: 10, cost: [150, 100], time: 32, supply: 3, r: 12, key: 'T', from: 'factory', desc: 'O: 공성 모드 (사거리 12, 범위 피해)',
+    siege: { dmg: 40, range: 12, minr: 2.2, cd: 2.6, splash: 1.25 } },
+};
+const BT = {
+  hq: { name: '사령부', w: 4, h: 3, hp: 1500, armor: 1, cost: [400, 0], time: 70, supply: 10, sight: 11, key: 'C', trains: ['worker'], desc: '일꾼 생산 · 자원 반납' },
+  depot: { name: '보급소', w: 2, h: 2, hp: 400, armor: 1, cost: [100, 0], time: 22, supply: 8, sight: 6, key: 'S', desc: '보급 +8' },
+  refinery: { name: '정제소', w: 2, h: 2, hp: 500, armor: 1, cost: [75, 0], time: 22, sight: 6, key: 'R', desc: '가스 간헐천 위에 건설' },
+  barracks: { name: '병영', w: 3, h: 3, hp: 1000, armor: 1, cost: [150, 0], time: 45, sight: 8, key: 'B', trains: ['rifle', 'flame', 'medic'], desc: '보병 생산' },
+  academy: { name: '아카데미', w: 3, h: 2, hp: 600, armor: 1, cost: [150, 0], time: 40, sight: 7, key: 'A', req: 'barracks', research: ['stim'], desc: '화염병·의무병 해금, 스팀팩 연구' },
+  factory: { name: '군수공장', w: 3, h: 3, hp: 1250, armor: 1, cost: [200, 100], time: 55, sight: 8, key: 'F', req: 'barracks', trains: ['bike', 'tank'], desc: '기계 유닛 생산' },
+  turret: { name: '방어 포탑', w: 2, h: 2, hp: 450, armor: 1, cost: [100, 0], time: 25, sight: 9, key: 'T', req: 'barracks', dmg: 12, range: 7, cd: 0.9, desc: '자동 공격 방어 시설' },
+};
+const RS = { stim: { name: '스팀팩', cost: [100, 100], time: 55, key: 'T', desc: '보병 체력 10을 써서 10초간 공격·이동 속도 증가' } };
+const BUILD_LIST = ['hq', 'depot', 'refinery', 'barracks', 'academy', 'factory', 'turret'];
+
+// ================== 맵 ==================
+const T_BLOCK = 1, B_BLOCK = 2, R_BLOCK = 4;
+let grid, ttype, rng;
+const idx = (x, y) => y * MW + x;
+const inb = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH;
+const walk = (x, y) => inb(x, y) && grid[idx(x, y)] === 0;
+const BASES_P = [{ x: 10, y: 83.5 }, { x: 31, y: 87 }, { x: 9, y: 61 }, { x: 11, y: 12 }];
+function mir(p) { return { x: MW - p.x, y: MH - p.y }; }
+let BASES = [];
+
+function genMap(seed) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    rng = mulberry(seed + attempt * 977);
+    grid = new Uint8Array(MW * MH);
+    ttype = new Uint8Array(MW * MH);
+    BASES = [];
+    for (const b of BASES_P) BASES.push(b);
+    for (const b of BASES_P) BASES.push(mir(b));
+    const near = (x, y, r) => BASES.some(b => dist(x + 0.5, y + 0.5, b.x, b.y) < r);
+    const setT = (x, y, t) => {
+      if (!inb(x, y)) return;
+      const mx = MW - 1 - x, my = MH - 1 - y;
+      if (near(x, y, 11) || near(mx, my, 11)) return;
+      grid[idx(x, y)] = T_BLOCK; ttype[idx(x, y)] = t;
+      grid[idx(mx, my)] = T_BLOCK; ttype[idx(mx, my)] = t;
+    };
+    // 바위·숲 덩어리
+    for (let i = 0; i < 46; i++) {
+      const cx = rng() * MW, cy = rng() * MH;
+      const r = 1.6 + rng() * 3.4, t = rng() < 0.55 ? 1 : 2;
+      const sq = 0.6 + rng() * 0.8;
+      for (let y = Math.floor(cy - r - 2); y <= cy + r + 2; y++)
+        for (let x = Math.floor(cx - r - 2); x <= cx + r + 2; x++) {
+          const dx = (x + 0.5 - cx), dy = (y + 0.5 - cy) * sq;
+          const n = Math.sin(x * 1.7 + i) * 0.5 + Math.cos(y * 1.3 + i * 2) * 0.5;
+          if (Math.hypot(dx, dy) < r + n * 0.8) setT(x, y, t);
+        }
+    }
+    // 가장자리 숲
+    for (let x = 0; x < MW; x++) for (const y of [0, 1]) if (rng() < 0.7 || y === 0) setT(x, y, 2);
+    for (let y = 0; y < MH; y++) for (const x of [0, 1]) if (rng() < 0.7 || x === 0) setT(x, y, 2);
+    // 연결 확인
+    const reach = bfsReach(10, 87);
+    if (reach[idx(85, 8)] && reach[idx(48, 48)] !== undefined) return;
+  }
+}
+function bfsReach(sx, sy) {
+  const seen = new Uint8Array(MW * MH); const q = [idx(sx, sy)]; seen[q[0]] = 1;
+  while (q.length) {
+    const i = q.pop(); const x = i % MW, y = (i / MW) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (inb(nx, ny) && !seen[idx(nx, ny)] && !(grid[idx(nx, ny)] & T_BLOCK)) { seen[idx(nx, ny)] = 1; q.push(idx(nx, ny)); }
+    }
+  }
+  return seen;
+}
+
+// ================== 엔티티 ==================
+let units, blds, res, effects, teams, nextId, gameTime, selection, groups, messages, pings, lastAlert, gameOver, stats;
+let vis, explored;
+
+function newTeam() { return { min: 50, gas: 0, supUsed: 0, supCap: 0, stim: false, gathered: 0, made: 0, lost: 0, kills: 0 }; }
+
+function addRes(kind, tx, ty) {
+  const w = kind === 'gas' ? 2 : 1, h = w;
+  for (let y = ty; y < ty + h; y++) for (let x = tx; x < tx + w; x++) if (!inb(x, y) || grid[idx(x, y)]) return null;
+  const r = { id: nextId++, kind, tx, ty, w, h, amount: kind === 'gas' ? 2500 : 1500, x: (tx + w / 2) * TILE, y: (ty + h / 2) * TILE, miner: null, ref: null, isRes: true, seen: false, v: rng() * 10 };
+  for (let y = ty; y < ty + h; y++) for (let x = tx; x < tx + w; x++) grid[idx(x, y)] |= R_BLOCK;
+  res.push(r); return r;
+}
+function placeBaseResources(b) {
+  const dx = b.x - 48, dy = b.y - 48; const a0 = Math.atan2(dy, dx);
+  const used = new Set();
+  for (let k = 0; k < 8; k++) {
+    const a = a0 + (-1.25 + k * (2.5 / 7));
+    const d = 6.2 + (k % 2) * 0.9;
+    const tx = Math.floor(b.x + Math.cos(a) * d), ty = Math.floor(b.y + Math.sin(a) * d);
+    const key = tx + ',' + ty; if (used.has(key)) continue; used.add(key);
+    addRes('min', tx, ty);
+  }
+  const ga = a0 + 2.15;
+  addRes('gas', Math.floor(b.x + Math.cos(ga) * 6.5 - 1), Math.floor(b.y + Math.sin(ga) * 6.5 - 1));
+}
+
+function makeUnit(type, team, x, y) {
+  const t = UT[type];
+  const u = { id: nextId++, isUnit: true, type, team, x, y, hp: t.hp, maxhp: t.hp, angle: team === 0 ? -0.8 : 2.3, order: { type: 'idle' }, target: null,
+    cd: 0, path: null, goal: null, repath: 0, scan: rng() * 0.3, carry: 0, carryType: null, hidden: false, sieged: false, siegeT: 0, stimUntil: 0,
+    flash: 0, stuck: 0, lastPos: { x, y }, auto: false, kills: 0 };
+  units.push(u); return u;
+}
+function makeBld(type, team, tx, ty, done) {
+  const t = BT[type];
+  const b = { id: nextId++, isBld: true, type, team, tx, ty, w: t.w, h: t.h, x: (tx + t.w / 2) * TILE, y: (ty + t.h / 2) * TILE,
+    hp: done ? t.hp : t.hp * 0.1, maxhp: t.hp, done: !!done, progress: done ? 1 : 0, queue: [], rally: null, cd: 0, target: null, seen: false, builder: null, research: null, flash: 0, geyser: null };
+  for (let y = ty; y < ty + t.h; y++) for (let x = tx; x < tx + t.w; x++) if (inb(x, y)) grid[idx(x, y)] |= B_BLOCK;
+  if (type === 'refinery') {
+    const g = res.find(r => r.kind === 'gas' && r.tx === tx && r.ty === ty); if (g) { g.ref = b; b.geyser = g; }
+  }
+  blds.push(b);
+  // 겹친 유닛 밀어내기
+  for (const u of units) if (u.team === team || true) { const tx2 = Math.floor(u.x / TILE), ty2 = Math.floor(u.y / TILE); if (tx2 >= tx && tx2 < tx + t.w && ty2 >= ty && ty2 < ty + t.h) pushOut(u); }
+  return b;
+}
+function pushOut(u) {
+  const t = freeTileNear(u.x / TILE, u.y / TILE, 8);
+  if (t) { u.x = (t.x + 0.5) * TILE; u.y = (t.y + 0.5) * TILE; u.path = null; u.goal = null; }
+}
+function freeTileNear(fx, fy, maxR, pref) {
+  const cx = Math.floor(fx), cy = Math.floor(fy);
+  let best = null, bd = 1e9;
+  for (let r = 0; r <= maxR; r++) {
+    for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
+      if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) !== r) continue;
+      if (!walk(x, y)) continue;
+      const d = pref ? dist(x + 0.5, y + 0.5, pref.x, pref.y) : dist(x + 0.5, y + 0.5, fx, fy);
+      if (d < bd) { bd = d; best = { x, y }; }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+
+// ================== 길찾기 ==================
+const N = MW * MH;
+const gS = new Float32Array(N), came = new Int32Array(N), stampA = new Int32Array(N), closedA = new Int32Array(N);
+let stamp = 1;
+const heapN = new Int32Array(N * 4), heapF = new Float32Array(N * 4);
+function astar(sx, sy, gx, gy) {
+  if (!walk(sx, sy)) { const f = freeTileNear(sx + 0.5, sy + 0.5, 4); if (!f) return null; sx = f.x; sy = f.y; }
+  if (!walk(gx, gy)) { const f = freeTileNear(gx + 0.5, gy + 0.5, 8, { x: sx + 0.5, y: sy + 0.5 }); if (!f) return null; gx = f.x; gy = f.y; }
+  stamp++;
+  const s = idx(sx, sy), g = idx(gx, gy);
+  let hn = 0;
+  const push = (n, f) => { let i = hn++; heapN[i] = n; heapF[i] = f; while (i > 0) { const p = (i - 1) >> 1; if (heapF[p] <= heapF[i]) break; [heapN[p], heapN[i]] = [heapN[i], heapN[p]];[heapF[p], heapF[i]] = [heapF[i], heapF[p]]; i = p; } };
+  const pop = () => { const n = heapN[0]; hn--; heapN[0] = heapN[hn]; heapF[0] = heapF[hn]; let i = 0; for (; ;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < hn && heapF[l] < heapF[m]) m = l; if (r < hn && heapF[r] < heapF[m]) m = r; if (m === i) break;[heapN[m], heapN[i]] = [heapN[i], heapN[m]];[heapF[m], heapF[i]] = [heapF[i], heapF[m]]; i = m; } return n; };
+  const h = (x, y) => { const dx = Math.abs(x - gx), dy = Math.abs(y - gy); return (dx + dy) + (1.414 - 2) * Math.min(dx, dy); };
+  gS[s] = 0; stampA[s] = stamp; came[s] = -1; push(s, h(sx, sy));
+  let best = s, bestH = h(sx, sy), it = 0;
+  while (hn > 0 && it < 9000) {
+    it++;
+    const cur = pop(); if (closedA[cur] === stamp) continue; closedA[cur] = stamp;
+    if (cur === g) { best = g; break; }
+    const cx = cur % MW, cy = (cur / MW) | 0;
+    const hh = h(cx, cy); if (hh < bestH) { bestH = hh; best = cur; }
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const nx = cx + dx, ny = cy + dy; if (!walk(nx, ny)) continue;
+      if (dx && dy && (!walk(cx + dx, cy) || !walk(cx, cy + dy))) continue;
+      const ni = idx(nx, ny); if (closedA[ni] === stamp) continue;
+      const ng = gS[cur] + (dx && dy ? 1.414 : 1);
+      if (stampA[ni] !== stamp || ng < gS[ni]) { stampA[ni] = stamp; gS[ni] = ng; came[ni] = cur; push(ni, ng + h(nx, ny)); }
+    }
+  }
+  const out = []; let c = best;
+  while (c !== -1) { out.push({ x: (c % MW + 0.5) * TILE, y: (((c / MW) | 0) + 0.5) * TILE }); c = came[c]; if (out.length > 4000) break; }
+  out.reverse();
+  return out;
+}
+function losClear(ax, ay, bx, by, r) {
+  const d = dist(ax, ay, bx, by); const steps = Math.ceil(d / 8);
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps; const x = ax + (bx - ax) * t, y = ay + (by - ay) * t;
+    for (const [ox, oy] of [[0, 0], [r, r], [-r, r], [r, -r], [-r, -r]]) if (!walk(Math.floor((x + ox) / TILE), Math.floor((y + oy) / TILE))) return false;
+  }
+  return true;
+}
+function smooth(path, sx, sy, r) {
+  if (!path || path.length < 2) return path;
+  const out = []; let cx = sx, cy = sy, i = 0;
+  while (i < path.length) {
+    let j = path.length - 1;
+    while (j > i && !losClear(cx, cy, path[j].x, path[j].y, r)) j--;
+    out.push(path[j]); cx = path[j].x; cy = path[j].y; i = j + 1;
+  }
+  return out;
+}
+let pathQueue = [];
+function requestPath(u, x, y) {
+  u.goal = { x, y }; u.pathPending = true; u.path = null;
+  if (!pathQueue.includes(u)) pathQueue.push(u);
+}
+function processPaths() {
+  let n = 0;
+  while (pathQueue.length && n < 14) {
+    const u = pathQueue.shift(); if (u.hp <= 0 || !u.goal) continue; n++;
+    const p = astar(Math.floor(u.x / TILE), Math.floor(u.y / TILE), Math.floor(u.goal.x / TILE), Math.floor(u.goal.y / TILE));
+    u.pathPending = false;
+    if (!p) { u.path = []; continue; }
+    const gx = Math.floor(u.goal.x / TILE), gy = Math.floor(u.goal.y / TILE);
+    if (p.length && walk(gx, gy)) { const last = p[p.length - 1]; if (Math.floor(last.x / TILE) === gx && Math.floor(last.y / TILE) === gy) p[p.length - 1] = { x: u.goal.x, y: u.goal.y }; }
+    u.path = smooth(p, u.x, u.y, UT[u.type].r * 0.6);
+  }
+}
+
+// ================== 게임 시작 ==================
+let difficulty = 1, AI;
+function startGame(d) {
+  difficulty = d;
+  units = []; blds = []; res = []; effects = []; nextId = 1; gameTime = 0; selection = []; groups = {}; messages = []; pings = []; lastAlert = null; gameOver = false;
+  teams = [newTeam(), newTeam()]; pathQueue = []; fogTimer = 0;
+  genMap((Math.random() * 1e9) | 0);
+  for (const b of BASES) placeBaseResources(b);
+  vis = new Uint8Array(N); explored = new Uint8Array(N);
+  // 사령부
+  const p = makeBld('hq', 0, 8, 82, true);
+  const e = makeBld('hq', 1, MW - 8 - 4, MH - 82 - 3, true);
+  for (let i = 0; i < 5; i++) { makeUnit('worker', 0, (8 + i) * TILE + 16, 81 * TILE + 8); makeUnit('worker', 1, (MW - 12 + i) * TILE + 16, (MH - 79) * TILE + 8); }
+  for (const u of units) { const near = nearestRes(u, 'min', u.team); if (near) orderGather(u, near); }
+  AI = makeAI(e); cam.z = 1.3;
+  buildTerrainCanvas();
+  cam.x = p.x - SW / 2 / cam.z; cam.y = p.y - (SH - HUD_H) / 2 / cam.z; clampCam();
+  mode = null; buildMenu = false;
+  document.getElementById('menu').hidden = true; document.getElementById('end').hidden = true;
+  running = true;
+  msg('작전 개시! 일꾼으로 광물을 캐고 병영을 지으세요.', '#9fd0ff');
+}
+
+// ================== 명령 ==================
+function orderMove(u, x, y, amove) {
+  if (u.sieged) return;
+  u.order = { type: amove ? 'amove' : 'move', x, y }; u.target = null; u.auto = false;
+  requestPath(u, x, y); releaseMiner(u);
+}
+function orderAttack(u, t) { if (u.type === 'medic') return orderMove(u, t.x, t.y); u.order = { type: 'attack', target: t }; u.target = t; u.auto = false; u.goal = null; releaseMiner(u); }
+function orderStop(u) { u.order = { type: 'idle' }; u.target = null; u.path = null; u.goal = null; releaseMiner(u); }
+function orderHold(u) { u.order = { type: 'hold' }; u.target = null; u.path = null; u.goal = null; releaseMiner(u); }
+function orderGather(u, r) { releaseMiner(u); u.order = { type: 'gather', res: r, phase: u.carry ? 'return' : 'go' }; u.target = null; u.goal = null; u.path = null; }
+function orderBuild(u, type, tx, ty) { releaseMiner(u); u.order = { type: 'build', btype: type, tx, ty, phase: 'go' }; u.target = null; u.goal = null; u.path = null; }
+function releaseMiner(u) {
+  const o = u.order; if (o && o.type === 'gather' && o.res && o.res.miner === u) o.res.miner = null;
+  if (o && o.type === 'gather' && o.res && o.res.isBld && o.res.inside === u) { o.res.inside = null; u.hidden = false; }
+  if (u.hidden) u.hidden = false;
+}
+
+function formationTargets(list, x, y) {
+  // 그룹 이동 시 목적지를 살짝 퍼뜨림
+  const out = []; if (list.length === 1) return [{ x, y }];
+  const cx = list.reduce((s, u) => s + u.x, 0) / list.length, cy = list.reduce((s, u) => s + u.y, 0) / list.length;
+  const spread = list.every(u => dist(u.x, u.y, cx, cy) < 160);
+  const n = list.length; const cols = Math.ceil(Math.sqrt(n));
+  list.forEach((u, i) => {
+    if (spread) { out.push({ x: x + (u.x - cx) * 0.7, y: y + (u.y - cy) * 0.7 }); }
+    else { const c = i % cols, r = Math.floor(i / cols); out.push({ x: x + (c - (cols - 1) / 2) * 22, y: y + (r - (cols - 1) / 2) * 22 }); }
+  });
+  return out.map(p => { const tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE); if (walk(tx, ty)) return p; return { x, y }; });
+}
+
+function smartOrder(list, wx, wy, forceAttack) {
+  const ent = entityAt(wx, wy, true);
+  const mine = list.filter(u => u.isUnit && u.team === 0);
+  const myBlds = list.filter(b => b.isBld && b.team === 0);
+  if (myBlds.length && !mine.length) {
+    for (const b of myBlds) b.rally = ent && ent.isRes ? { x: ent.x, y: ent.y, res: ent } : { x: wx, y: wy };
+    addEffect({ k: 'click', x: wx, y: wy, life: 0.4, col: '#ffe066' });
+    return;
+  }
+  if (!mine.length) return;
+  if (ent && (ent.team === 1) && !ent.isRes) {
+    for (const u of mine) orderAttack(u, ent);
+    addEffect({ k: 'click', x: ent.x, y: ent.y, life: 0.4, col: '#ff5555' }); return;
+  }
+  if (ent && (ent.isRes || (ent.isBld && ent.type === 'refinery' && ent.team === 0 && ent.done))) {
+    const ws = mine.filter(u => u.type === 'worker');
+    let r = ent; if (ent.isRes && ent.kind === 'gas' && ent.ref && ent.ref.team === 0) r = ent.ref;
+    if (ws.length && !(r.isRes && r.kind === 'gas')) {
+      for (const u of ws) orderGather(u, r);
+      addEffect({ k: 'click', x: ent.x, y: ent.y, life: 0.4, col: '#66ff99' });
+      const rest = mine.filter(u => u.type !== 'worker');
+      const tg = formationTargets(rest, wx, wy); rest.forEach((u, i) => orderMove(u, tg[i].x, tg[i].y));
+      return;
+    }
+  }
+  if (ent && ent.isBld && ent.team === 0) {
+    const ws = mine.filter(u => u.type === 'worker');
+    if (!ent.done && ws.length) { for (const u of ws) { releaseMiner(u); u.order = { type: 'build', bld: ent, phase: 'go' }; u.goal = null; u.path = null; } return; }
+    if (ent.type === 'hq' && ent.done && ws.some(u => u.carry)) { for (const u of ws) if (u.carry) { releaseMiner(u); u.order = { type: 'gather', res: nearestRes(u, u.carryType === 'gas' ? 'gasref' : 'min', 0), phase: 'return' }; u.goal = null; } }
+  }
+  const tg = formationTargets(mine, wx, wy);
+  mine.forEach((u, i) => orderMove(u, tg[i].x, tg[i].y, forceAttack));
+  addEffect({ k: 'click', x: wx, y: wy, life: 0.4, col: forceAttack ? '#ff5555' : '#66ff99' });
+}
+
+// ================== 조회 ==================
+function edgeDist(a, b) {
+  // a: unit, b: unit/bld/res, 가장자리 사이 거리(px)
+  const ra = a.isUnit ? UT[a.type].r : 0;
+  if (b.isUnit) return Math.max(0, dist(a.x, a.y, b.x, b.y) - ra - UT[b.type].r);
+  const x0 = b.tx * TILE, y0 = b.ty * TILE, x1 = x0 + b.w * TILE, y1 = y0 + b.h * TILE;
+  const dx = Math.max(x0 - a.x, 0, a.x - x1), dy = Math.max(y0 - a.y, 0, a.y - y1);
+  return Math.max(0, Math.hypot(dx, dy) - ra);
+}
+function alive(e) { return e && e.hp > 0 && (e.isRes ? e.amount > 0 : true); }
+function visibleTo0(e) {
+  if (e.team === 0) return true;
+  if (e.isUnit) { if (e.hidden) return false; const tx = Math.floor(e.x / TILE), ty = Math.floor(e.y / TILE); return inb(tx, ty) && vis[idx(tx, ty)]; }
+  for (let y = e.ty; y < e.ty + e.h; y++) for (let x = e.tx; x < e.tx + e.w; x++) if (vis[idx(x, y)]) return true;
+  return false;
+}
+function canSee(team, e) { return team === 1 ? true : visibleTo0(e); }
+let hash = new Map();
+function buildHash() {
+  hash.clear();
+  for (const u of units) { if (u.hidden) continue; const k = ((u.x / 64) | 0) + ((u.y / 64) | 0) * 1000; let a = hash.get(k); if (!a) hash.set(k, a = []); a.push(u); }
+}
+function unitsNear(x, y, r, fn) {
+  const x0 = ((x - r) / 64) | 0, x1 = ((x + r) / 64) | 0, y0 = ((y - r) / 64) | 0, y1 = ((y + r) / 64) | 0;
+  for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) { const a = hash.get(cx + cy * 1000); if (a) for (const u of a) fn(u); }
+}
+function findTarget(u, rangePx) {
+  let best = null, bd = 1e9, bestPri = -1;
+  unitsNear(u.x, u.y, rangePx + 20, o => {
+    if (o.team === u.team || o.hp <= 0 || o.hidden) return;
+    if (!canSee(u.team, o)) return;
+    const d = edgeDist(u, o); if (d > rangePx) return;
+    const pri = o.type === 'worker' ? 1 : (o.type === 'medic' ? 1.5 : 2);
+    if (pri > bestPri || (pri === bestPri && d < bd)) { bestPri = pri; bd = d; best = o; }
+  });
+  if (best) return best;
+  for (const b of blds) {
+    if (b.team === u.team || b.hp <= 0) continue;
+    if (!canSee(u.team, b)) continue;
+    const d = edgeDist(u, b); if (d > rangePx) continue;
+    const pri = b.type === 'turret' ? 0.9 : 0.5;
+    if (pri > bestPri || (pri === bestPri && d < bd)) { bestPri = pri; bd = d; best = b; }
+  }
+  return best;
+}
+function nearestRes(u, kind, team) {
+  let best = null, bd = 1e9;
+  if (kind === 'gasref') {
+    for (const b of blds) if (b.type === 'refinery' && b.team === team && b.done && b.geyser && b.geyser.amount > 0) { const d = dist(u.x, u.y, b.x, b.y); if (d < bd) { bd = d; best = b; } }
+    return best;
+  }
+  for (const r of res) if (r.kind === kind && r.amount > 0) { const d = dist(u.x, u.y, r.x, r.y); if (d < bd) { bd = d; best = r; } }
+  return best;
+}
+function nearestHQ(u) {
+  let best = null, bd = 1e9;
+  for (const b of blds) if (b.team === u.team && b.type === 'hq' && b.done) { const d = dist(u.x, u.y, b.x, b.y); if (d < bd) { bd = d; best = b; } }
+  return best;
+}
+function entityAt(wx, wy, includeHidden) {
+  let best = null, bd = 1e9;
+  for (const u of units) {
+    if (u.hidden || u.hp <= 0) continue; if (!visibleTo0(u)) continue;
+    const d = dist(u.x, u.y, wx, wy); const r = UT[u.type].r + 5; if (d < r && d < bd) { bd = d; best = u; }
+  }
+  if (best) return best;
+  for (const b of blds) {
+    if (b.hp <= 0) continue; if (b.team !== 0 && !b.seen) continue;
+    if (wx >= b.tx * TILE && wx < (b.tx + b.w) * TILE && wy >= b.ty * TILE && wy < (b.ty + b.h) * TILE) return b;
+  }
+  for (const r of res) {
+    if (r.amount <= 0) continue; const tx = Math.floor(wx / TILE), ty = Math.floor(wy / TILE);
+    if (!explored[idx(clamp(tx, 0, MW - 1), clamp(ty, 0, MH - 1))]) continue;
+    if (wx >= r.tx * TILE - 4 && wx < (r.tx + r.w) * TILE + 4 && wy >= r.ty * TILE - 4 && wy < (r.ty + r.h) * TILE + 4) return r;
+  }
+  return null;
+}
+function hasDone(team, type) { return blds.some(b => b.team === team && b.type === type && b.done); }
+function reqMet(team, req) { return !req || hasDone(team, req); }
+function canPlace(type, tx, ty, team, builder) {
+  const t = BT[type];
+  if (type === 'refinery') {
+    const g = res.find(r => r.kind === 'gas' && r.tx === tx && r.ty === ty && !r.ref && r.amount > 0);
+    return !!g;
+  }
+  for (let y = ty; y < ty + t.h; y++) for (let x = tx; x < tx + t.w; x++) {
+    if (!inb(x, y) || grid[idx(x, y)]) return false;
+    if (team === 0 && !explored[idx(x, y)]) return false;
+  }
+  if (type === 'hq') { // 광물 가까이 금지
+    for (const r of res) { if (r.amount <= 0) continue; const dx = Math.max(tx - (r.tx + r.w), 0, r.tx - (tx + t.w)), dy = Math.max(ty - (r.ty + r.h), 0, r.ty - (ty + t.h)); if (Math.max(dx, dy) < 3) return false; }
+  }
+  // 적 유닛이 위에 있으면 불가
+  for (const u of units) {
+    if (u === builder || u.hidden) continue;
+    const ux = Math.floor(u.x / TILE), uy = Math.floor(u.y / TILE);
+    if (ux >= tx && ux < tx + t.w && uy >= ty && uy < ty + t.h && u.team !== team) return false;
+  }
+  return true;
+}
+
+// ================== 업데이트 ==================
+function supply() {
+  for (const t of teams) { t.supUsed = 0; t.supCap = 0; }
+  for (const u of units) teams[u.team].supUsed += UT[u.type].supply;
+  for (const b of blds) {
+    if (b.done && BT[b.type].supply) teams[b.team].supCap += BT[b.type].supply;
+    for (const q of b.queue) if (q.unit) teams[b.team].supUsed += UT[q.unit].supply;
+  }
+  for (const t of teams) t.supCap = Math.min(200, t.supCap);
+}
+
+function update(dt) {
+  gameTime += dt;
+  buildHash();
+  processPaths();
+  supply();
+  for (let i = 0; i < units.length; i++) updateUnit(units[i], dt);
+  separate(dt);
+  for (const b of blds) updateBld(b, dt);
+  // 사망 처리
+  for (const u of units) if (u.hp <= 0 && !u.dead) killUnit(u);
+  for (const b of blds) if (b.hp <= 0 && !b.dead) killBld(b);
+  units = units.filter(u => !u.dead); blds = blds.filter(b => !b.dead);
+  res = res.filter(r => { if (r.amount <= 0 && r.kind === 'min') { for (let y = r.ty; y < r.ty + r.h; y++) for (let x = r.tx; x < r.tx + r.w; x++) grid[idx(x, y)] &= ~R_BLOCK; return false; } return true; });
+  selection = selection.filter(e => alive(e) && !e.dead && (e.isRes || !e.hidden || e.team === 0));
+  for (const k in groups) groups[k] = groups[k].filter(e => !e.dead && e.hp > 0);
+  for (const e of effects) e.life -= dt; effects = effects.filter(e => e.life > 0);
+  for (const p of pings) p.life -= dt; pings = pings.filter(p => p.life > 0);
+  messages = messages.filter(m => gameTime - m.t < 4);
+  fogTimer -= dt; if (fogTimer <= 0) { fogTimer = 0.2; updateFog(); }
+  aiTick(dt);
+  winTimer -= dt; if (winTimer <= 0) { winTimer = 1; checkEnd(); }
+}
+let fogTimer = 0, winTimer = 1;
+
+function stimmed(u) { return u.stimUntil > gameTime; }
+function uSpeed(u) { return UT[u.type].speed * TILE * (stimmed(u) ? 1.5 : 1); }
+
+function followPath(u, dt) {
+  if (u.pathPending) return false;
+  if (!u.path || !u.path.length) return true;
+  const p = u.path[0];
+  const d = dist(u.x, u.y, p.x, p.y);
+  const sp = uSpeed(u) * dt;
+  if (d <= Math.max(sp, 3)) { u.x = p.x; u.y = p.y; u.path.shift(); if (!u.path.length) return true; return false; }
+  const nx = (p.x - u.x) / d, ny = (p.y - u.y) / d;
+  u.x += nx * sp; u.y += ny * sp;
+  turnTo(u, Math.atan2(ny, nx), dt);
+  return false;
+}
+function turnTo(u, a, dt) {
+  let d = a - u.angle; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+  u.angle += clamp(d, -dt * 12, dt * 12);
+}
+function moveToward(u, x, y, dt, arriveR) {
+  if (!u.goal || dist(u.goal.x, u.goal.y, x, y) > 40 || (u.path && !u.path.length && !u.pathPending && dist(u.x, u.y, x, y) > arriveR + 30 && u.repath <= 0)) {
+    requestPath(u, x, y); u.repath = 1.0;
+  }
+  u.repath -= dt;
+  followPath(u, dt);
+}
+
+function updateUnit(u, dt) {
+  if (u.hp <= 0) return;
+  const T = UT[u.type];
+  u.cd -= dt; u.flash -= dt; u.scan -= dt;
+  if (u.siegeT > 0) { u.siegeT -= dt; if (u.siegeT <= 0) { u.sieged = u.wantSiege; } return; }
+  const o = u.order;
+
+  // 의무병
+  if (u.type === 'medic') { medicAI(u, dt); return; }
+
+  if (o.type === 'gather') { gatherAI(u, dt); return; }
+  if (o.type === 'build') { buildAI(u, dt); return; }
+
+  if (u.target && !alive(u.target)) { u.target = null; if (o.type === 'attack') { u.order = { type: 'idle' }; } }
+  if (u.target && u.target.team !== u.team && !canSee(u.team, u.target) && o.type !== 'attack') u.target = null;
+  if (o.type === 'attack' && u.target && !canSee(u.team, u.target) && u.team === 0) {
+    // 안개 속으로 사라진 대상: 마지막 위치로 이동
+    if (dist(u.x, u.y, u.target.x, u.target.y) < T.sight * TILE * 0.5) { u.target = null; u.order = { type: 'idle' }; }
+  }
+
+  if (o.type === 'attack' && !u.target) { u.order = { type: 'idle' }; }
+  const canAuto = (o.type === 'idle' || o.type === 'amove' || o.type === 'hold') && T.dmg > 0;
+  if (canAuto && !u.target && u.scan <= 0) {
+    u.scan = 0.25;
+    const range = (o.type === 'hold' || u.sieged) ? effRange(u) : T.sight * TILE;
+    const t = findTarget(u, range);
+    if (t) { u.target = t; u.auto = true; }
+  }
+  if (u.target && u.auto && u.scan <= 0) {
+    // 더 가까운 대상 재검색
+    u.scan = 0.4;
+    if (edgeDist(u, u.target) > effRange(u)) { const t = findTarget(u, effRange(u)); if (t) u.target = t; }
+    if (edgeDist(u, u.target) > (T.sight + 3) * TILE) u.target = null;
+  }
+
+  if (u.target) {
+    u.engaged = true;
+    const canMove = o.type !== 'hold' && !u.sieged;
+    const r = effRange(u);
+    const d = edgeDist(u, u.target);
+    const minr = u.sieged ? T.siege.minr * TILE : 0;
+    if (d <= r && d >= minr) {
+      u.path = null; u.goal = null;
+      turnTo(u, Math.atan2(u.target.y - u.y, u.target.x - u.x), dt);
+      if (u.cd <= 0) fire(u, u.target);
+    } else if (d < minr) {
+      u.target = null;
+    } else if (canMove) {
+      moveToward(u, u.target.x, u.target.y, dt, r);
+    } else u.target = null;
+    return;
+  }
+  if (o.type === 'move' || o.type === 'amove') moveOrder(u, o, dt);
+}
+function moveOrder(u, o, dt) {
+  if (u.sieged) return;
+  if (u.engaged) { u.engaged = false; u.path = null; u.goal = null; }
+  const d = dist(u.x, u.y, o.x, o.y);
+  if (!u.pathPending && !u.path) { if (d > 20) { requestPath(u, o.x, o.y); return; } u.order = { type: 'idle' }; return; }
+  const done = followPath(u, dt);
+  if (done && !u.pathPending) { u.order = { type: 'idle' }; u.goal = null; }
+  else stuckCheck(u, dt, d);
+}
+function stuckCheck(u, dt, dGoal) {
+  u.stuck += dt;
+  if (u.stuck > 0.6) {
+    const moved = dist(u.x, u.y, u.lastPos.x, u.lastPos.y);
+    if (moved < 6) {
+      if (dGoal < 70) { u.order = { type: 'idle' }; u.path = null; u.goal = null; }
+      else if (u.goal) requestPath(u, u.goal.x, u.goal.y);
+    }
+    u.stuck = 0; u.lastPos = { x: u.x, y: u.y };
+  }
+}
+function effRange(u) {
+  const T = UT[u.type];
+  if (u.sieged) return T.siege.range * TILE;
+  return T.range * TILE + (T.range > 1 ? 0 : 4);
+}
+function fire(u, t) {
+  const T = UT[u.type];
+  let dmg = T.dmg, cd = T.cd;
+  if (u.sieged) { dmg = T.siege.dmg; cd = T.siege.cd; }
+  if (stimmed(u)) cd *= 0.66;
+  u.cd = cd; u.flash = 0.08;
+  const mx = u.x + Math.cos(u.angle) * (T.r + 4), my = u.y + Math.sin(u.angle) * (T.r + 4);
+  if (u.type === 'flame') {
+    addEffect({ k: 'flame', x: mx, y: my, tx: t.x, ty: t.y, life: 0.3, max: 0.3 });
+    splash(u, t.x, t.y, T.splash * TILE, dmg, true);
+  } else if (u.type === 'tank') {
+    if (u.sieged) { addEffect({ k: 'shell', x: mx, y: my, tx: t.x, ty: t.y, life: 0.35, max: 0.35 }); addEffect({ k: 'boom', x: t.x, y: t.y, life: 0.5, max: 0.5, r: 30, delay: 0.3 }); splash(u, t.x, t.y, T.siege.splash * TILE, dmg, false, 0.3); }
+    else { addEffect({ k: 'tracer', x: mx, y: my, tx: t.x, ty: t.y, life: 0.12, max: 0.12, w: 3, col: '#ffd27a' }); addEffect({ k: 'boom', x: t.x, y: t.y, life: 0.3, max: 0.3, r: 14 }); damage(t, dmg, u); }
+  } else if (u.type === 'worker') { addEffect({ k: 'spark', x: t.x, y: t.y, life: 0.15, max: 0.15 }); damage(t, dmg, u); }
+  else {
+    addEffect({ k: 'tracer', x: mx, y: my, tx: t.x + (Math.random() - 0.5) * 8, ty: t.y + (Math.random() - 0.5) * 8, life: 0.07, max: 0.07, w: u.type === 'bike' ? 2.5 : 1.5, col: '#fff2a8' });
+    damage(t, dmg, u);
+  }
+}
+function splash(src, x, y, r, dmg, falloffNone, delay) {
+  const hit = [];
+  unitsNear(x, y, r + 16, o => { if (o.team !== src.team && o.hp > 0 && dist(o.x, o.y, x, y) <= r + UT[o.type].r) hit.push(o); });
+  for (const b of blds) if (b.team !== src.team && b.hp > 0) { const dx = Math.max(b.tx * TILE - x, 0, x - (b.tx + b.w) * TILE), dy = Math.max(b.ty * TILE - y, 0, y - (b.ty + b.h) * TILE); if (Math.hypot(dx, dy) <= r) hit.push(b); }
+  for (const o of hit) {
+    const d = o.isUnit ? dist(o.x, o.y, x, y) : 0;
+    const f = falloffNone ? 1 : (d < r * 0.4 ? 1 : d < r * 0.75 ? 0.5 : 0.25);
+    damage(o, dmg * f, src);
+  }
+}
+function damage(t, dmg, src) {
+  if (!t || t.hp <= 0 || t.isRes) return;
+  const armor = t.isUnit ? UT[t.type].armor : BT[t.type].armor;
+  const d = Math.max(0.5, dmg - armor);
+  t.hp -= d; t.flash = 0.1;
+  if (t.hp <= 0 && src) { teams[src.team].kills++; if (src.kills !== undefined) src.kills++; }
+  if (t.team === 0 && src && src.team === 1) alert0(t);
+  if (t.team === 1 && src && src.team === 0 && AI) { AI.threat = { x: src.x, y: src.y, t: gameTime }; }
+  // 맞으면 반격
+  if (t.isUnit && src && src.isUnit && t.hp > 0 && !t.target && UT[t.type].dmg > 0 && (t.order.type === 'idle') ) { t.target = src; t.auto = true; }
+  if (t.isUnit && t.type === 'worker' && t.team === 0 && src && t.order.type === 'gather') { /* 일꾼은 계속 채취 */ }
+}
+function alert0(t) {
+  if (!lastAlert || gameTime - lastAlert.t > 10 || dist(lastAlert.x, lastAlert.y, t.x, t.y) > 600) {
+    if (!lastAlert || gameTime - lastAlert.t > 4) msg(t.isBld ? '기지가 공격받고 있습니다!' : '아군이 공격받고 있습니다!', '#ff7b7b');
+    lastAlert = { x: t.x, y: t.y, t: gameTime };
+    pings.push({ x: t.x, y: t.y, life: 3 });
+  }
+}
+
+function medicAI(u, dt) {
+  const T = UT.medic; const o = u.order;
+  if (u.target && (!alive(u.target) || u.target.hp >= u.target.maxhp)) u.target = null;
+  if (!u.target && u.scan <= 0 && o.type !== 'move') {
+    u.scan = 0.3; let best = null, bd = 1e9;
+    unitsNear(u.x, u.y, 7 * TILE, f => { if (f.team === u.team && f !== u && UT[f.type].bio && f.hp < f.maxhp && f.hp > 0 && !f.hidden) { const d = dist(u.x, u.y, f.x, f.y); if (d < bd) { bd = d; best = f; } } });
+    u.target = best;
+  }
+  if (u.target && o.type !== 'move') {
+    u.engaged = true;
+    const d = edgeDist(u, u.target);
+    if (d <= T.range * TILE) { u.path = null; u.goal = null; turnTo(u, Math.atan2(u.target.y - u.y, u.target.x - u.x), dt); u.target.hp = Math.min(u.target.maxhp, u.target.hp + T.heal * dt); if (Math.random() < dt * 6) addEffect({ k: 'heal', x: u.target.x + (Math.random() - 0.5) * 12, y: u.target.y + (Math.random() - 0.5) * 12, life: 0.6, max: 0.6 }); }
+    else if (o.type !== 'hold') moveToward(u, u.target.x, u.target.y, dt, T.range * TILE);
+    return;
+  }
+  if (o.type === 'move' || o.type === 'amove') moveOrder(u, o, dt);
+}
+
+const MINE_TIME = 2.4, MINE_AMT = 5, GAS_TIME = 1.4, GAS_AMT = 4;
+function gatherAI(u, dt) {
+  const o = u.order; const team = teams[u.team];
+  if (o.phase === 'return') {
+    const hq = nearestHQ(u);
+    if (!hq) { u.order = { type: 'idle' }; return; }
+    if (edgeDist(u, hq) <= 20) {
+      const mult = u.team === 1 ? AI.mult : 1;
+      if (u.carryType === 'gas') team.gas += Math.round(u.carry * mult); else team.min += Math.round(u.carry * mult);
+      team.gathered += u.carry; u.carry = 0; u.carryType = null;
+      o.phase = 'go'; u.goal = null; u.path = null;
+      if (!alive(o.res) || (o.res.isBld && (!o.res.geyser || o.res.geyser.amount <= 0))) { o.res = o.res && o.res.isBld ? null : nearestFreeMineral(u, o.res || u); if (!o.res) { u.order = { type: 'idle' }; } }
+      return;
+    }
+    moveToward(u, hq.x, hq.y, dt, 0);
+    return;
+  }
+  let r = o.res;
+  if (!alive(r) || (r.isBld && r.hp <= 0)) {
+    r = o.res = (r && r.isBld) ? null : nearestFreeMineral(u, r || u);
+    if (!r) { u.order = { type: 'idle' }; return; }
+  }
+  if (o.phase === 'go') {
+    if (edgeDist(u, r) <= 20) {
+      if (r.isRes) {
+        if (r.miner && r.miner !== u && alive(r.miner) && r.miner.order.res === r) {
+          const alt = nearestFreeMineral(u, r, 5 * TILE);
+          if (alt && alt !== r) { o.res = alt; u.goal = null; return; }
+          return; // 대기
+        }
+        r.miner = u; o.phase = 'mine'; o.t = MINE_TIME; u.path = null; u.goal = null;
+      } else { // 정제소
+        if (!r.done || !r.geyser || r.geyser.amount <= 0) { u.order = { type: 'idle' }; return; }
+        if (r.inside && r.inside !== u && alive(r.inside)) return;
+        r.inside = u; u.hidden = true; o.phase = 'mine'; o.t = GAS_TIME; u.path = null; u.goal = null;
+      }
+      return;
+    }
+    moveToward(u, r.x, r.y, dt, 0);
+    return;
+  }
+  if (o.phase === 'mine') {
+    o.t -= dt;
+    if (r.isRes) { turnTo(u, Math.atan2(r.y - u.y, r.x - u.x), dt); if (Math.random() < dt * 3) addEffect({ k: 'spark', x: r.x + (Math.random() - 0.5) * 10, y: r.y + (Math.random() - 0.5) * 10, life: 0.15, max: 0.15, col: '#9ff' }); }
+    if (o.t <= 0) {
+      if (r.isRes) { const a = Math.min(MINE_AMT, r.amount); r.amount -= a; u.carry = a; u.carryType = 'min'; r.miner = null; }
+      else { const g = r.geyser; const a = Math.min(GAS_AMT, g ? g.amount : 0); if (g) g.amount -= a; u.carry = a || 1; u.carryType = 'gas'; r.inside = null; u.hidden = false;
+        const hq = nearestHQ(u); const f = freeTileNear((hq ? (r.x + (hq.x - r.x) * 0.2) : r.x) / TILE, (hq ? (r.y + (hq.y - r.y) * 0.2) : r.y) / TILE, 4); if (f) { u.x = (f.x + 0.5) * TILE; u.y = (f.y + 0.5) * TILE; } }
+      o.phase = 'return'; u.goal = null; u.path = null;
+    }
+  }
+}
+function nearestFreeMineral(u, around, maxD) {
+  let best = null, bd = 1e9; const ax = around.x, ay = around.y;
+  for (const r of res) {
+    if (r.kind !== 'min' || r.amount <= 0) continue;
+    const d0 = dist(r.x, r.y, ax, ay); if (maxD && d0 > maxD) continue; if (d0 > 14 * TILE) continue;
+    const busy = r.miner && r.miner !== u && alive(r.miner) && r.miner.order.res === r;
+    const d = d0 + (busy ? 90 : 0) + dist(r.x, r.y, u.x, u.y) * 0.3;
+    if (d < bd) { bd = d; best = r; }
+  }
+  return best;
+}
+function buildAI(u, dt) {
+  const o = u.order; const team = teams[u.team];
+  if (o.bld) { // 이어 짓기
+    const b = o.bld;
+    if (!alive(b) || b.done) { u.order = { type: 'idle' }; return; }
+    if (edgeDist(u, b) <= 20) { b.builder = u; u.path = null; u.goal = null; turnTo(u, Math.atan2(b.y - u.y, b.x - u.x), dt); if (Math.random() < dt * 8) addEffect({ k: 'spark', x: b.tx * TILE + Math.random() * b.w * TILE, y: b.ty * TILE + Math.random() * b.h * TILE, life: 0.2, max: 0.2, col: '#ffd060' }); return; }
+    moveToward(u, b.x, b.y, dt, 0); return;
+  }
+  const t = BT[o.btype];
+  const cx = (o.tx + t.w / 2) * TILE, cy = (o.ty + t.h / 2) * TILE;
+  const fake = { isBld: true, tx: o.tx, ty: o.ty, w: t.w, h: t.h };
+  if (edgeDist(u, fake) <= 20) {
+    if (!canPlace(o.btype, o.tx, o.ty, u.team, u)) {
+      team.min += t.cost[0]; team.gas += t.cost[1];
+      if (u.team === 0) msg('여기에 건설할 수 없습니다.', '#ffb35c');
+      u.order = { type: 'idle' }; return;
+    }
+    const b = makeBld(o.btype, u.team, o.tx, o.ty, false);
+    b.builder = u; b.paid = true;
+    if (u.x > o.tx * TILE && u.x < (o.tx + t.w) * TILE && u.y > o.ty * TILE && u.y < (o.ty + t.h) * TILE) pushOut(u);
+    u.order = { type: 'build', bld: b, phase: 'build' };
+    return;
+  }
+  moveToward(u, cx, cy, dt, 0);
+}
+
+function separate(dt) {
+  for (const u of units) {
+    if (u.hidden || u.hp <= 0) continue;
+    const ghost = u.order.type === 'gather' || (u.order.type === 'build');
+    const r = UT[u.type].r;
+    if (!ghost) {
+      unitsNear(u.x, u.y, 30, o => {
+        if (o === u || o.hidden || o.id < u.id) return;
+        if (o.order.type === 'gather' || o.order.type === 'build') return;
+        const rr = r + UT[o.type].r - 2; let dx = o.x - u.x, dy = o.y - u.y; let d = Math.hypot(dx, dy);
+        if (d >= rr) return; if (d < 0.01) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d = Math.hypot(dx, dy); }
+        const push = (rr - d) * 0.5; const nx = dx / d, ny = dy / d;
+        const um = u.sieged ? 0 : (u.path && u.path.length ? 0.35 : 1), om = o.sieged ? 0 : (o.path && o.path.length ? 0.35 : 1);
+        const tot = um + om || 1;
+        u.x -= nx * push * 2 * um / tot * 0.8; u.y -= ny * push * 2 * um / tot * 0.8;
+        o.x += nx * push * 2 * om / tot * 0.8; o.y += ny * push * 2 * om / tot * 0.8;
+      });
+    }
+    // 막힌 칸 밀어내기
+    const tx = Math.floor(u.x / TILE), ty = Math.floor(u.y / TILE);
+    if (!walk(tx, ty)) {
+      const f = freeTileNear(u.x / TILE, u.y / TILE, 3);
+      if (f) { const fx = (f.x + 0.5) * TILE, fy = (f.y + 0.5) * TILE; const d = dist(u.x, u.y, fx, fy); const s = Math.min(d, 120 * dt + 1); u.x += (fx - u.x) / d * s; u.y += (fy - u.y) / d * s; }
+    }
+    u.x = clamp(u.x, 8, WPX - 8); u.y = clamp(u.y, 8, HPX - 8);
+  }
+}
+
+function updateBld(b, dt) {
+  if (b.hp <= 0) return;
+  b.flash -= dt;
+  const T = BT[b.type]; const team = teams[b.team];
+  if (!b.done) {
+    const bu = b.builder;
+    if (bu && alive(bu) && bu.order.type === 'build' && bu.order.bld === b && edgeDist(bu, b) <= 26) {
+      const inc = dt / T.time * (b.team === 1 ? AI.buildMult : 1);
+      b.progress = Math.min(1, b.progress + inc); b.hp = Math.min(b.maxhp, b.hp + T.hp * 0.9 * inc);
+      if (b.progress >= 1) {
+        b.done = true; b.builder = null;
+        if (b.team === 0) msg(T.name + ' 건설 완료', '#9fd0ff');
+        if (bu.type === 'worker') {
+          if (b.type === 'refinery' && b.team === 0) orderGather(bu, b);
+          else { const m = nearestFreeMineral(bu, bu); if (m && dist(m.x, m.y, bu.x, bu.y) < 15 * TILE) orderGather(bu, m); else bu.order = { type: 'idle' }; }
+        }
+      }
+    }
+    return;
+  }
+  // 포탑
+  if (b.type === 'turret') {
+    b.cd -= dt;
+    if (b.target && (!alive(b.target) || distBld(b, b.target) > T.range * TILE || !canSee(b.team, b.target))) b.target = null;
+    if (!b.target) {
+      let best = null, bd = 1e9;
+      unitsNear(b.x, b.y, T.range * TILE + 30, o => { if (o.team !== b.team && o.hp > 0 && !o.hidden && canSee(b.team, o)) { const d = distBld(b, o); if (d <= T.range * TILE && d < bd) { bd = d; best = o; } } });
+      b.target = best;
+    }
+    if (b.target && b.cd <= 0) {
+      b.cd = T.cd; b.angle = Math.atan2(b.target.y - b.y, b.target.x - b.x);
+      addEffect({ k: 'tracer', x: b.x + Math.cos(b.angle) * 14, y: b.y + Math.sin(b.angle) * 14, tx: b.target.x, ty: b.target.y, life: 0.1, max: 0.1, w: 2.5, col: '#aee8ff' });
+      damage(b.target, T.dmg, b);
+    }
+  }
+  if (b.research) {
+    b.research.t += dt * (b.team === 1 ? AI.buildMult : 1);
+    if (b.research.t >= RS[b.research.id].time) { team[b.research.id] = true; if (b.team === 0) msg(RS[b.research.id].name + ' 연구 완료', '#9fd0ff'); b.research = null; }
+  }
+  if (b.queue.length) {
+    const q = b.queue[0];
+    const ut = UT[q.unit];
+    q.t += dt * (b.team === 1 ? AI.buildMult : 1);
+    if (q.t >= ut.time) {
+      b.queue.shift();
+      spawnFrom(b, q.unit);
+    }
+  }
+}
+function queuedSupplyAfter(b) { let s = 0; for (let i = 1; i < b.queue.length; i++) s += UT[b.queue[i].unit].supply; return s; }
+function distBld(b, o) { const dx = Math.max(b.tx * TILE - o.x, 0, o.x - (b.tx + b.w) * TILE), dy = Math.max(b.ty * TILE - o.y, 0, o.y - (b.ty + b.h) * TILE); return Math.hypot(dx, dy); }
+function spawnFrom(b, type) {
+  const pref = b.rally ? { x: b.rally.x / TILE, y: b.rally.y / TILE } : { x: b.x / TILE, y: (b.ty + b.h + 2) };
+  let best = null, bd = 1e9;
+  for (let y = b.ty - 1; y <= b.ty + b.h; y++) for (let x = b.tx - 1; x <= b.tx + b.w; x++) {
+    if (y >= b.ty && y < b.ty + b.h && x >= b.tx && x < b.tx + b.w) continue;
+    if (!walk(x, y)) continue; const d = dist(x + 0.5, y + 0.5, pref.x, pref.y); if (d < bd) { bd = d; best = { x, y }; }
+  }
+  if (!best) best = freeTileNear(b.x / TILE, b.y / TILE, 6);
+  if (!best) return;
+  const u = makeUnit(type, b.team, (best.x + 0.5) * TILE, (best.y + 0.5) * TILE);
+  teams[b.team].made++;
+  if (b.team === 0) {
+    if (b.rally) {
+      if (b.rally.res && type === 'worker' && alive(b.rally.res)) orderGather(u, b.rally.res);
+      else orderMove(u, b.rally.x, b.rally.y);
+    } else if (type === 'worker') { const m = nearestFreeMineral(u, b); if (m) orderGather(u, m); }
+  } else AI.onSpawn(u, b);
+}
+function killUnit(u) {
+  u.dead = true; releaseMiner(u);
+  teams[u.team].lost++;
+  addEffect({ k: 'boom', x: u.x, y: u.y, life: 0.5, max: 0.5, r: UT[u.type].r * 1.8 });
+  if (UT[u.type].bio) addEffect({ k: 'corpse', x: u.x, y: u.y, life: 6, max: 6, team: u.team, a: u.angle });
+  else addEffect({ k: 'wreck', x: u.x, y: u.y, life: 10, max: 10, r: UT[u.type].r });
+}
+function killBld(b) {
+  b.dead = true;
+  for (let y = b.ty; y < b.ty + b.h; y++) for (let x = b.tx; x < b.tx + b.w; x++) grid[idx(x, y)] &= ~B_BLOCK;
+  if (b.geyser) b.geyser.ref = null;
+  if (b.inside) { b.inside.hidden = false; }
+  for (let i = 0; i < 5; i++) addEffect({ k: 'boom', x: b.x + (Math.random() - 0.5) * b.w * TILE, y: b.y + (Math.random() - 0.5) * b.h * TILE, life: 0.6 + Math.random() * 0.5, max: 1.1, r: 26 + Math.random() * 20 });
+  addEffect({ k: 'rubble', x: b.x, y: b.y, w: b.w, h: b.h, life: 30, max: 30 });
+  if (!b.done && b.paid && b.team === 0) { }
+}
+function addEffect(e) { effects.push(e); }
+function msg(text, col) { messages.push({ text, col: col || '#fff', t: gameTime }); if (messages.length > 4) messages.shift(); }
+
+// ================== 생산 / 연구 ==================
+function pay(team, cost, quiet) {
+  const t = teams[team];
+  if (t.min < cost[0]) { if (team === 0 && !quiet) msg('광물이 부족합니다.', '#ffb35c'); return false; }
+  if (t.gas < cost[1]) { if (team === 0 && !quiet) msg('가스가 부족합니다.', '#ffb35c'); return false; }
+  t.min -= cost[0]; t.gas -= cost[1]; return true;
+}
+function train(b, type, quiet) {
+  const ut = UT[type];
+  if (!b.done || b.queue.length >= 5) return false;
+  if (!reqMet(b.team, ut.req)) { if (!quiet) msg(BT[ut.req].name + '이(가) 필요합니다.', '#ffb35c'); return false; }
+  const t = teams[b.team];
+  if (t.supUsed + ut.supply > t.supCap) { if (b.team === 0 && !quiet) msg(t.supCap >= 200 ? '최대 보급입니다.' : '보급이 부족합니다. 보급소를 지으세요.', '#ffb35c'); return false; }
+  if (!pay(b.team, ut.cost, quiet)) return false;
+  b.queue.push({ unit: type, t: 0 }); supply(); return true;
+}
+function startResearch(b, id) {
+  if (!b.done || b.research || teams[b.team][id]) return false;
+  if (!pay(b.team, RS[id].cost)) return false;
+  b.research = { id, t: 0 }; return true;
+}
+function cancelQueue(b, i) {
+  const q = b.queue[i]; if (!q) return;
+  const c = UT[q.unit].cost; teams[b.team].min += c[0]; teams[b.team].gas += c[1]; b.queue.splice(i, 1);
+}
+function cancelBuild(b) {
+  if (b.done) return; const c = BT[b.type].cost; teams[b.team].min += Math.floor(c[0] * 0.75); teams[b.team].gas += Math.floor(c[1] * 0.75);
+  if (b.builder && b.builder.order.bld === b) b.builder.order = { type: 'idle' };
+  b.hp = 0; b.paid = false;
+}
+
+// ================== 안개 ==================
+const sightCache = {};
+function sightOffsets(r) {
+  if (sightCache[r]) return sightCache[r];
+  const out = []; const R = Math.ceil(r);
+  for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) if (x * x + y * y <= r * r + 0.5) out.push([x, y]);
+  return sightCache[r] = out;
+}
+function stampSight(cx, cy, r) {
+  const tx = Math.floor(cx / TILE), ty = Math.floor(cy / TILE);
+  for (const [dx, dy] of sightOffsets(r)) { const x = tx + dx, y = ty + dy; if (inb(x, y)) { vis[idx(x, y)] = 1; explored[idx(x, y)] = 1; } }
+}
+function updateFog() {
+  vis.fill(0);
+  for (const u of units) if (u.team === 0) stampSight(u.x, u.y, UT[u.type].sight * (u.sieged ? 1.1 : 1));
+  for (const b of blds) if (b.team === 0) stampSight(b.x, b.y, b.done ? BT[b.type].sight : 4);
+  for (const b of blds) if (b.team === 1 && visibleTo0(b)) b.seen = true;
+  for (const r of res) if (vis[idx(r.tx, r.ty)]) r.seen = true;
+  // 안개 텍스처
+  const d = fogImg.data;
+  for (let i = 0; i < N; i++) { d[i * 4 + 3] = vis[i] ? 0 : explored[i] ? 150 : 255; }
+  fogCtx.putImageData(fogImg, 0, 0);
+}
+const fogCv = document.createElement('canvas'); fogCv.width = MW; fogCv.height = MH;
+const fogCtx = fogCv.getContext('2d'); const fogImg = fogCtx.createImageData(MW, MH);
+for (let i = 0; i < MW * MH; i++) { fogImg.data[i * 4] = 3; fogImg.data[i * 4 + 1] = 5; fogImg.data[i * 4 + 2] = 10; fogImg.data[i * 4 + 3] = 255; }
+
+// ================== 적 AI ==================
+function makeAI(hq) {
+  const diff = [{ mult: 0.75, buildMult: 0.85, wave0: 14, waveInc: 6, firstAt: 330, maxW: 16 }, { mult: 1.0, buildMult: 1.0, wave0: 12, waveInc: 8, firstAt: 250, maxW: 20 }, { mult: 1.3, buildMult: 1.2, wave0: 10, waveInc: 10, firstAt: 190, maxW: 24 }][difficulty];
+  return {
+    ...diff, hq0: hq, t: 0, wave: 0, attacking: false, threat: null, home: { x: hq.x, y: hq.y },
+    plan: ['depot', 'barracks', 'refinery', 'depot', 'barracks', 'academy', 'turret', 'factory', 'depot', 'barracks', 'turret', 'factory', 'hq'],
+    planI: 0, nextWaveAt: diff.firstAt, buildPending: 0,
+    onSpawn(u, b) {
+      if (u.type === 'worker') { const m = nearestFreeMineral(u, b); if (m) orderGather(u, m); }
+      else { const rp = this.rally(); orderMove(u, rp.x + (Math.random() - 0.5) * 100, rp.y + (Math.random() - 0.5) * 100); }
+    },
+    rally() { const hq = blds.find(b => b.team === 1 && b.type === 'hq') || this.hq0; return { x: hq.x - 7 * TILE, y: hq.y + 7 * TILE }; },
+  };
+}
+let aiAcc = 0;
+function aiTick(dt) {
+  aiAcc += dt; if (aiAcc < 0.5) return; aiAcc = 0;
+  const A = AI, T = teams[1];
+  const mine = units.filter(u => u.team === 1);
+  const my = blds.filter(b => b.team === 1);
+  if (!my.length) return;
+  const hq = my.find(b => b.type === 'hq' && b.done);
+  const workers = mine.filter(u => u.type === 'worker');
+  const army = mine.filter(u => u.type !== 'worker');
+  const armySup = army.reduce((s, u) => s + UT[u.type].supply, 0);
+  const hqs = my.filter(b => b.type === 'hq' && b.done);
+  // 일꾼
+  if (hq && workers.length < A.maxW * Math.max(1, hqs.length) && hq.queue.length < 1) train(hq, 'worker', true);
+  // 놀고 있는 일꾼
+  for (const w of workers) if (w.order.type === 'idle') { const m = nearestFreeMineral(w, nearestHQ(w) || w); if (m) orderGather(w, m); }
+  // 가스
+  for (const r of my.filter(b => b.type === 'refinery' && b.done)) {
+    const n = workers.filter(w => w.order.type === 'gather' && w.order.res === r).length;
+    if (n < 3) { const w = workers.find(w => w.order.type === 'gather' && w.order.res && w.order.res.isRes && !w.carry); if (w) orderGather(w, r); }
+  }
+  // 건설
+  const building = my.filter(b => !b.done).length + workers.filter(w => w.order.type === 'build' && !w.order.bld).length;
+  const supLeft = T.supCap - T.supUsed;
+  let want = null;
+  if (supLeft < 5 + armySup * 0.08 && T.supCap < 200 && !my.some(b => b.type === 'depot' && !b.done) && !workers.some(w => w.order.type === 'build' && w.order.btype === 'depot')) want = 'depot';
+  else if (A.planI < A.plan.length && building < 2) {
+    const nx = A.plan[A.planI];
+    const supNeed = [0, 10, 12, 0, 16, 20, 22, 26, 0, 32, 36, 40, 50][A.planI] || 0;
+    if (T.supUsed >= supNeed && reqMet(1, BT[nx].req)) want = nx;
+  } else if (A.planI >= A.plan.length && building < 1 && T.min > 400) want = Math.random() < 0.5 ? 'barracks' : (Math.random() < 0.5 ? 'turret' : 'depot');
+  if (want) {
+    const c = BT[want].cost;
+    if (T.min >= c[0] && T.gas >= c[1]) {
+      const spot = aiFindSpot(want, hq || my[0]);
+      const w = workers.find(w => w.order.type === 'gather' && !w.carry && !(w.order.res && w.order.res.isBld)) || workers[0];
+      if (spot && w && pay(1, c, true)) {
+        orderBuild(w, want, spot.x, spot.y);
+        if (want !== 'depot' || A.plan[A.planI] === 'depot') { if (A.plan[A.planI] === want) A.planI++; }
+      } else if (!spot && A.plan[A.planI] === want) A.planI++;
+    }
+  }
+  // 연구
+  const ac = my.find(b => b.type === 'academy' && b.done);
+  if (ac && !T.stim && !ac.research && T.min > 150 && T.gas > 100) startResearch(ac, 'stim');
+  // 병력
+  const bio = army.filter(u => UT[u.type].bio && u.type !== 'medic').length, med = army.filter(u => u.type === 'medic').length;
+  for (const b of my) {
+    if (!b.done || b.queue.length >= 2) continue;
+    if (b.type === 'barracks') {
+      let t = 'rifle';
+      if (hasDone(1, 'academy')) { if (med < bio / 5) t = 'medic'; else if (Math.random() < 0.25) t = 'flame'; }
+      train(b, t, true);
+    } else if (b.type === 'factory') train(b, Math.random() < 0.65 ? 'tank' : 'bike', true);
+  }
+  // 방어
+  if (A.threat && gameTime - A.threat.t < 6 && dist(A.threat.x, A.threat.y, A.home.x, A.home.y) < 26 * TILE) {
+    for (const u of army) if (u.order.type !== 'attack' && !u.target && (!A.attacking || dist(u.x, u.y, A.home.x, A.home.y) < 30 * TILE)) { if (u.sieged) continue; orderMove(u, A.threat.x, A.threat.y, true); }
+  }
+  // 공격
+  const waveSize = A.wave0 + A.wave * A.waveInc;
+  if (!A.attacking && gameTime > A.nextWaveAt && armySup >= waveSize) {
+    A.attacking = true; A.wave++;
+    const tgt = aiPickTarget();
+    if (tgt) for (const u of army) { if (u.sieged) { u.wantSiege = false; u.siegeT = 1.2; } orderMove(u, tgt.x, tgt.y, true); }
+  }
+  if (A.attacking) {
+    const att = army.filter(u => dist(u.x, u.y, A.home.x, A.home.y) > 22 * TILE);
+    if (armySup < waveSize * 0.3 && gameTime - (A.lastRe || 0) > 5) {
+      A.attacking = false; A.nextWaveAt = gameTime + 70; for (const u of army) if (!u.sieged) orderMove(u, A.rally().x, A.rally().y);
+    } else {
+      // 목표 갱신
+      for (const u of army) if (u.order.type === 'idle' && !u.target && !u.sieged) { const tgt = aiPickTarget(u); if (tgt) orderMove(u, tgt.x, tgt.y, true); }
+    }
+  }
+  // 전차 자동 공성
+  for (const u of army) if (u.type === 'tank') {
+    if (u.siegeT > 0) continue;
+    let enemyNear = false; unitsNear(u.x, u.y, 11 * TILE, o => { if (o.team === 0 && o.hp > 0 && dist(o.x, o.y, u.x, u.y) < 11 * TILE && dist(o.x, o.y, u.x, u.y) > 3 * TILE) enemyNear = true; });
+    if (!enemyNear) for (const b of blds) if (b.team === 0 && distBldU(b, u) < 11 * TILE) { enemyNear = true; break; }
+    if (enemyNear && !u.sieged) { u.wantSiege = true; u.siegeT = 1.2; u.path = null; u.target = null; u.lastSiegeEnemy = gameTime; }
+    else if (enemyNear) u.lastSiegeEnemy = gameTime;
+    else if (u.sieged && gameTime - (u.lastSiegeEnemy || 0) > 4) { u.wantSiege = false; u.siegeT = 1.2; u.target = null; }
+  }
+}
+function distBldU(b, u) { return distBld(b, u); }
+function aiPickTarget(from) {
+  const p = from || AI.home; let best = null, bd = 1e9;
+  for (const b of blds) if (b.team === 0) { const d = dist(b.x, b.y, p.x, p.y); if (d < bd) { bd = d; best = b; } }
+  if (!best) for (const u of units) if (u.team === 0) { const d = dist(u.x, u.y, p.x, p.y); if (d < bd) { bd = d; best = u; } }
+  return best;
+}
+function aiFindSpot(type, near) {
+  const t = BT[type];
+  if (type === 'refinery') { let best = null, bd = 1e9; for (const r of res) if (r.kind === 'gas' && !r.ref && r.amount > 0) { const d = dist(r.x, r.y, near.x, near.y); if (d < bd && d < 12 * TILE) { bd = d; best = { x: r.tx, y: r.ty }; } } return best; }
+  if (type === 'hq') {
+    let best = null, bd = 1e9;
+    for (const b of BASES) {
+      if (blds.some(x => x.type === 'hq' && dist(x.x, x.y, b.x * TILE, b.y * TILE) < 8 * TILE)) continue;
+      const d = dist(b.x * TILE, b.y * TILE, near.x, near.y); if (d > 40 * TILE) continue;
+      for (let oy = -3; oy <= 3; oy++) for (let ox = -3; ox <= 3; ox++) { const tx = Math.round(b.x - 2 + ox), ty = Math.round(b.y - 1.5 + oy); if (canPlace('hq', tx, ty, 1)) { const dd = d + Math.hypot(ox, oy) * 10; if (dd < bd) { bd = dd; best = { x: tx, y: ty }; } } }
+    }
+    return best;
+  }
+  const cx = Math.floor(near.x / TILE), cy = Math.floor(near.y / TILE);
+  // 광물 반대쪽으로
+  const away = { x: 48 - cx, y: 48 - cy }; const al = Math.hypot(away.x, away.y) || 1;
+  const ox = cx + away.x / al * 6, oy = cy + away.y / al * 6;
+  for (let r = 0; r < 16; r++) {
+    const cands = [];
+    for (let y = Math.floor(oy) - r; y <= oy + r; y++) for (let x = Math.floor(ox) - r; x <= ox + r; x++) {
+      if (Math.max(Math.abs(x - Math.floor(ox)), Math.abs(y - Math.floor(oy))) !== r) continue;
+      if (!rectFree(x - 1, y - 1, t.w + 2, t.h + 2)) continue;
+      if (res.some(m => m.amount > 0 && dist(m.x, m.y, (x + t.w / 2) * TILE, (y + t.h / 2) * TILE) < 4 * TILE)) continue;
+      if (canPlace(type, x, y, 1)) cands.push({ x, y });
+    }
+    if (cands.length) return cands[(Math.random() * cands.length) | 0];
+  }
+  return null;
+}
+function rectFree(x0, y0, w, h) { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (!inb(x, y) || (grid[idx(x, y)] & (B_BLOCK | T_BLOCK | R_BLOCK))) return false; return true; }
+
+function checkEnd() {
+  if (gameOver) return;
+  const p = blds.some(b => b.team === 0), e = blds.some(b => b.team === 1);
+  if (!e || !p) {
+    gameOver = true; running = false;
+    const win = !e;
+    const m = Math.floor(gameTime / 60), s = Math.floor(gameTime % 60);
+    document.getElementById('endTitle').textContent = win ? '승리' : '패배';
+    document.getElementById('endTitle').style.color = win ? '#8fd0ff' : '#ff7d7d';
+    document.getElementById('endStats').innerHTML = `작전 시간 ${m}분 ${String(s).padStart(2, '0')}초<br>생산한 유닛 ${teams[0].made} · 잃은 유닛 ${teams[0].lost}<br>처치 ${teams[0].kills} · 채취한 자원 ${teams[0].gathered}`;
+    setTimeout(() => document.getElementById('end').hidden = false, 1200);
+  }
+}
+
+// ================== 지형 그리기 ==================
+let terrCv, miniCv;
+function hashN(x, y) { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }
+function vnoise(x, y) { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi; const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf); const a = hashN(xi, yi), b = hashN(xi + 1, yi), c = hashN(xi, yi + 1), d = hashN(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+function buildTerrainCanvas() {
+  terrCv = document.createElement('canvas'); terrCv.width = WPX; terrCv.height = HPX;
+  const g = terrCv.getContext('2d');
+  const img = g.createImageData(WPX, HPX); const d = img.data;
+  const seed = rng() * 100;
+  // 4px 단위로 색을 정해 채움 (성능)
+  for (let y = 0; y < HPX; y += 4) for (let x = 0; x < WPX; x += 4) {
+    const n = vnoise(x / 90 + seed, y / 90) * 0.6 + vnoise(x / 23, y / 23 + seed) * 0.3 + hashN(x, y) * 0.1;
+    let base = [58 + n * 30, 86 + n * 34, 44 + n * 18];
+    // 기지 주변 흙
+    let dirt = 0; for (const b of BASES) { const dd = dist(x / TILE, y / TILE, b.x, b.y); dirt = Math.max(dirt, clamp(1 - (dd - 5) / 6, 0, 1)); }
+    const dn = vnoise(x / 40, y / 40 + 9) * 0.5; dirt = clamp(dirt + (dirt > 0 ? dn - 0.25 : 0), 0, 1);
+    const dc = [112 + n * 30, 92 + n * 24, 64 + n * 16];
+    const c = [base[0] + (dc[0] - base[0]) * dirt, base[1] + (dc[1] - base[1]) * dirt, base[2] + (dc[2] - base[2]) * dirt];
+    for (let yy = 0; yy < 4; yy++) for (let xx = 0; xx < 4; xx++) { const i = ((y + yy) * WPX + x + xx) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; }
+  }
+  g.putImageData(img, 0, 0);
+  // 풀 디테일
+  const r2 = mulberry(42);
+  for (let i = 0; i < 9000; i++) { const x = r2() * WPX, y = r2() * HPX; g.fillStyle = `rgba(${r2() < 0.5 ? '30,50,20' : '140,170,90'},${0.15 + r2() * 0.2})`; g.fillRect(x, y, 2, 2 + r2() * 3); }
+  // 바위 / 숲
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const i = idx(x, y); if (!(grid[i] & T_BLOCK)) continue;
+    const px = x * TILE, py = y * TILE;
+    if (ttype[i] === 1) {
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(px + 3, py + 5, TILE, TILE);
+    }
+  }
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const i = idx(x, y); if (!(grid[i] & T_BLOCK) || ttype[i] !== 1) continue;
+    g.fillStyle = '#45474c'; g.fillRect(x * TILE, y * TILE, TILE, TILE);
+  }
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const i = idx(x, y); if (!(grid[i] & T_BLOCK) || ttype[i] !== 1) continue;
+    const px = x * TILE, py = y * TILE;
+    for (let k = 0; k < 2; k++) {
+      const h = hashN(x * 5 + k, y * 3 + k * 7), h2 = hashN(y * 9 + k, x * 2 - k);
+      const cx = px + 6 + h * 20, cy = py + 6 + h2 * 20, r = 10 + h * 7, sides = 6 + ((h2 * 3) | 0);
+      const pts = []; for (let j = 0; j < sides; j++) { const a = j / sides * Math.PI * 2 + h; const rr = r * (0.75 + hashN(j + x, k + y) * 0.35); pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.85]); }
+      const poly = (ox, oy) => { g.beginPath(); pts.forEach((p, j) => j ? g.lineTo(p[0] + ox, p[1] + oy) : g.moveTo(p[0] + ox, p[1] + oy)); g.closePath(); };
+      g.fillStyle = 'rgba(0,0,0,.3)'; poly(3, 5); g.fill();
+      const v = 78 + h2 * 34; g.fillStyle = `rgb(${v},${v + 2},${v + 8})`; poly(0, 0); g.fill();
+      g.save(); poly(0, 0); g.clip(); g.fillStyle = 'rgba(255,255,255,.14)'; g.beginPath(); g.ellipse(cx - r * 0.3, cy - r * 0.4, r * 0.7, r * 0.45, -0.3, 0, 7); g.fill();
+      g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(cx + r * 0.4, cy + r * 0.5, r * 0.8, r * 0.5, -0.3, 0, 7); g.fill(); g.restore();
+    }
+  }
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const i = idx(x, y); if (!(grid[i] & T_BLOCK) || ttype[i] !== 2) continue;
+    const px = x * TILE, py = y * TILE; g.fillStyle = '#1f3a1c'; g.fillRect(px, py, TILE, TILE);
+  }
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const i = idx(x, y); if (!(grid[i] & T_BLOCK) || ttype[i] !== 2) continue;
+    const px = x * TILE, py = y * TILE;
+    for (let k = 0; k < 2; k++) {
+      const h = hashN(x * 3 + k, y * 7 - k); const cx = px + 8 + h * 16, cy = py + 8 + hashN(y + k, x) * 16, r = 11 + h * 6;
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(cx + 4, cy + 5, r, 0, 7); g.fill();
+      g.fillStyle = `rgb(${36 + h * 20},${78 + h * 30},${34 + h * 12})`; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+      g.fillStyle = 'rgba(160,210,110,.18)'; g.beginPath(); g.arc(cx - r * 0.3, cy - r * 0.35, r * 0.45, 0, 7); g.fill();
+    }
+  }
+  // 미니맵
+  miniCv = document.createElement('canvas'); miniCv.width = MW * 2; miniCv.height = MH * 2;
+  const m = miniCv.getContext('2d'); m.drawImage(terrCv, 0, 0, MW * 2, MH * 2);
+}
+
+// ================== 카메라 / 입력 ==================
+const cam = { x: 0, y: 0, z: 1.3 };
+function viewH() { return SH - HUD_H; }
+function clampCam() {
+  cam.x = clamp(cam.x, -40, WPX - SW / cam.z + 40); cam.y = clamp(cam.y, -40, HPX - viewH() / cam.z + 40);
+}
+const s2w = (sx, sy) => ({ x: cam.x + sx / cam.z, y: cam.y + sy / cam.z });
+let mouse = { x: SW / 2, y: SH / 2, in: false, down: false, sx: 0, sy: 0, drag: false, mid: false }, keys = {};
+let mode = null, buildMenu = false, placing = null, running = false, paused = false, lastClick = { t: 0, id: -1 }, lastGroupKey = { k: null, t: 0 };
+
+function mmRect() { const s = 186; return { x: 12, y: SH - HUD_H + 12, w: s, h: s }; }
+function inMinimap(x, y) { const r = mmRect(); return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }
+function mmToWorld(x, y) { const r = mmRect(); return { x: (x - r.x) / r.w * WPX, y: (y - r.y) / r.h * HPX }; }
+function centerOn(x, y) { cam.x = x - SW / 2 / cam.z; cam.y = y - viewH() / 2 / cam.z; clampCam(); }
+
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('mousemove', e => {
+  mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true;
+  if (mouse.mid) { cam.x -= e.movementX / cam.z; cam.y -= e.movementY / cam.z; clampCam(); }
+  if (mouse.down && mouse.mm) { const w = mmToWorld(mouse.x, mouse.y); centerOn(w.x, w.y); }
+  if (mouse.down && !mouse.mm && !mouse.card && Math.hypot(mouse.x - mouse.sx, mouse.y - mouse.sy) > 6) mouse.drag = true;
+});
+cv.addEventListener('mouseleave', () => { mouse.in = false; });
+cv.addEventListener('mouseenter', () => { mouse.in = true; });
+cv.addEventListener('wheel', e => {
+  e.preventDefault(); if (!running) return;
+  const before = s2w(mouse.x, mouse.y);
+  cam.z = clamp(cam.z * (e.deltaY < 0 ? 1.1 : 0.9), 0.7, 2);
+  cam.x = before.x - mouse.x / cam.z; cam.y = before.y - mouse.y / cam.z; clampCam();
+}, { passive: false });
+cv.addEventListener('mousedown', e => {
+  if (!running) return;
+  mouse.x = e.clientX; mouse.y = e.clientY;
+  if (e.button === 1) { mouse.mid = true; e.preventDefault(); return; }
+  const inHud = mouse.y > SH - HUD_H;
+  if (e.button === 2) {
+    if (placing || mode) { placing = null; mode = null; return; }
+    if (inMinimap(mouse.x, mouse.y)) { const w = mmToWorld(mouse.x, mouse.y); smartOrder(selection, w.x, w.y); return; }
+    if (inHud) return;
+    const w = s2w(mouse.x, mouse.y); smartOrder(selection, w.x, w.y); return;
+  }
+  if (e.button !== 0) return;
+  if (inMinimap(mouse.x, mouse.y)) {
+    const w = mmToWorld(mouse.x, mouse.y);
+    if (mode === 'attack') { issueAttackMove(w.x, w.y, null); mode = null; return; }
+    mouse.down = true; mouse.mm = true; centerOn(w.x, w.y); return;
+  }
+  if (inHud) { clickHud(mouse.x, mouse.y, e.shiftKey); return; }
+  const w = s2w(mouse.x, mouse.y);
+  if (placing) { tryPlace(w, e.shiftKey); return; }
+  if (mode === 'attack') { const ent = entityAt(w.x, w.y); issueAttackMove(w.x, w.y, ent && !ent.isRes && ent.team === 1 ? ent : null); if (!e.shiftKey) mode = null; return; }
+  mouse.down = true; mouse.sx = mouse.x; mouse.sy = mouse.y; mouse.drag = false; mouse.mm = false; mouse.card = false;
+});
+window.addEventListener('mouseup', e => {
+  if (e.button === 1) { mouse.mid = false; return; }
+  if (e.button !== 0 || !mouse.down) return;
+  mouse.down = false;
+  if (mouse.mm) { mouse.mm = false; return; }
+  if (!running) return;
+  if (mouse.drag) {
+    const a = s2w(Math.min(mouse.sx, mouse.x), Math.min(mouse.sy, mouse.y)), b = s2w(Math.max(mouse.sx, mouse.x), Math.max(mouse.sy, Math.min(mouse.y, SH - HUD_H)));
+    const inBox = units.filter(u => u.team === 0 && !u.hidden && u.x >= a.x - 6 && u.x <= b.x + 6 && u.y >= a.y - 6 && u.y <= b.y + 6);
+    if (inBox.length) {
+      if (e.shiftKey) { for (const u of inBox) if (!selection.includes(u)) selection.push(u); selection = selection.filter(x => x.isUnit && x.team === 0); }
+      else selection = inBox;
+      selection = selection.slice(0, 24);
+      buildMenu = false;
+    }
+    mouse.drag = false; return;
+  }
+  const w = s2w(mouse.x, mouse.y);
+  const ent = entityAt(w.x, w.y);
+  if (!ent) { if (!e.shiftKey) { selection = []; buildMenu = false; } return; }
+  const now = performance.now();
+  if (ent.isUnit && ent.team === 0 && ((lastClick.id === ent.id && now - lastClick.t < 350) || e.ctrlKey)) {
+    const a = s2w(0, 0), b = s2w(SW, SH - HUD_H);
+    selection = units.filter(u => u.team === 0 && u.type === ent.type && !u.hidden && u.x >= a.x && u.x <= b.x && u.y >= a.y && u.y <= b.y).slice(0, 24);
+    lastClick = { t: 0, id: -1 }; return;
+  }
+  lastClick = { t: now, id: ent.id };
+  if (e.shiftKey && ent.isUnit && ent.team === 0 && selection.every(s => s.isUnit && s.team === 0)) {
+    if (selection.includes(ent)) selection = selection.filter(s => s !== ent); else if (selection.length < 24) selection.push(ent);
+  } else { selection = [ent]; }
+  buildMenu = false;
+});
+function issueAttackMove(x, y, ent) {
+  const mine = selection.filter(u => u.isUnit && u.team === 0);
+  if (!mine.length) return;
+  if (ent) { for (const u of mine) orderAttack(u, ent); addEffect({ k: 'click', x: ent.x, y: ent.y, life: 0.4, col: '#ff5555' }); return; }
+  const tg = formationTargets(mine, x, y); mine.forEach((u, i) => orderMove(u, tg[i].x, tg[i].y, true));
+  addEffect({ k: 'click', x, y, life: 0.4, col: '#ff5555' });
+}
+function placeTile(w) {
+  const t = BT[placing.type];
+  let tx = Math.floor(w.x / TILE - t.w / 2 + 0.5), ty = Math.floor(w.y / TILE - t.h / 2 + 0.5);
+  if (placing.type === 'refinery') { let best = null, bd = 3 * TILE; for (const r of res) if (r.kind === 'gas') { const d = dist(r.x, r.y, w.x, w.y); if (d < bd) { bd = d; best = r; } } if (best) { tx = best.tx; ty = best.ty; } }
+  return { tx, ty };
+}
+function tryPlace(w, shift) {
+  const { tx, ty } = placeTile(w);
+  const wk = placing.worker;
+  if (!alive(wk)) { placing = null; return; }
+  if (!canPlace(placing.type, tx, ty, 0, wk)) { msg('여기에 건설할 수 없습니다.', '#ffb35c'); return; }
+  if (!pay(0, BT[placing.type].cost)) { placing = null; return; }
+  orderBuild(wk, placing.type, tx, ty);
+  addEffect({ k: 'click', x: (tx + BT[placing.type].w / 2) * TILE, y: (ty + BT[placing.type].h / 2) * TILE, life: 0.4, col: '#66ff99' });
+  if (!shift) { placing = null; buildMenu = false; }
+}
+function startPlacing(type) {
+  const ws = selection.filter(u => u.isUnit && u.type === 'worker' && u.team === 0);
+  if (!ws.length) return;
+  const T = BT[type];
+  if (!reqMet(0, T.req)) { msg(BT[T.req].name + '이(가) 필요합니다.', '#ffb35c'); return; }
+  if (teams[0].min < T.cost[0]) { msg('광물이 부족합니다.', '#ffb35c'); return; }
+  if (teams[0].gas < T.cost[1]) { msg('가스가 부족합니다.', '#ffb35c'); return; }
+  // 가장 가까운 일꾼(채취중이면 광물 안 든 일꾼 우선)
+  const w = s2w(mouse.x, mouse.y);
+  ws.sort((a, b) => (a.carry ? 1 : 0) - (b.carry ? 1 : 0) || dist(a.x, a.y, w.x, w.y) - dist(b.x, b.y, w.x, w.y));
+  placing = { type, worker: ws[0] }; mode = null;
+}
+
+window.addEventListener('keydown', e => {
+  if (!running) return;
+  const k = e.key.toLowerCase();
+  keys[e.key] = true;
+  if (e.key === 'Escape') { if (placing) placing = null; else if (mode) mode = null; else if (buildMenu) buildMenu = false; else { const b = selection[0]; if (b && b.isBld && b.team === 0 && !b.done) cancelBuild(b); } return; }
+  if (e.key === 'F10' || k === 'p' && e.shiftKey) { paused = !paused; e.preventDefault(); return; }
+  if (/^[0-9]$/.test(e.key)) {
+    if (e.ctrlKey) { groups[e.key] = selection.filter(s => s.team === 0 && !s.isRes); msg(`${e.key}번 부대 지정`, '#9fd0ff'); e.preventDefault(); return; }
+    const g = groups[e.key]; if (g && g.length) {
+      selection = g.filter(x => !x.dead && x.hp > 0); buildMenu = false;
+      const now = performance.now();
+      if (lastGroupKey.k === e.key && now - lastGroupKey.t < 400 && selection.length) { const cx = selection.reduce((s, u) => s + u.x, 0) / selection.length, cy = selection.reduce((s, u) => s + u.y, 0) / selection.length; centerOn(cx, cy); }
+      lastGroupKey = { k: e.key, t: now };
+    }
+    return;
+  }
+  if (e.key === ' ') { if (lastAlert) centerOn(lastAlert.x, lastAlert.y); e.preventDefault(); return; }
+  if (e.key.startsWith('Arrow')) { e.preventDefault(); return; }
+  // 명령 카드 단축키
+  const btns = commandButtons();
+  const b = btns.find(b => b && b.key && b.key.toLowerCase() === k);
+  if (b) { if (b.enabled !== false) b.act(); e.preventDefault(); }
+});
+window.addEventListener('keyup', e => { keys[e.key] = false; });
+
+// ================== 명령 카드 ==================
+function commandButtons() {
+  const sel = selection.filter(s => !s.isRes && s.team === 0);
+  const out = new Array(12).fill(null);
+  if (!sel.length) return out;
+  const units0 = sel.filter(s => s.isUnit);
+  if (units0.length) {
+    const ws = units0.filter(u => u.type === 'worker');
+    if (buildMenu && ws.length) {
+      BUILD_LIST.forEach((t, i) => { const T = BT[t]; out[i] = { key: T.key, label: T.name, icon: 'b:' + t, cost: T.cost, enabled: reqMet(0, T.req), req: T.req, desc: T.desc, act: () => startPlacing(t) }; });
+      out[11] = { key: 'Escape', keyLabel: 'Esc', label: '뒤로', icon: 'back', act: () => { buildMenu = false; } };
+      return out;
+    }
+    out[0] = { key: 'M', label: '이동', icon: 'move', act: () => { mode = 'move'; } };
+    out[1] = { key: 'S', label: '정지', icon: 'stop', act: () => units0.forEach(orderStop) };
+    out[2] = { key: 'A', label: '공격', icon: 'attack', act: () => { mode = 'attack'; } };
+    out[3] = { key: 'H', label: '위치 사수', icon: 'hold', act: () => units0.forEach(orderHold) };
+    if (ws.length) {
+      out[4] = { key: 'G', label: '채취', icon: 'gather', act: () => { ws.forEach(u => { const m = nearestFreeMineral(u, u); if (m) orderGather(u, m); }); } };
+      out[6] = { key: 'B', label: '건설', icon: 'build', act: () => { buildMenu = true; } };
+    }
+    if (units0.some(u => UT[u.type].stim) && teams[0].stim) out[8] = { key: 'T', label: '스팀팩', icon: 'stim', desc: '체력 10 소모, 10초간 공격·이동 속도 증가', act: () => { for (const u of units0) if (UT[u.type].stim && u.hp > 12) { u.hp -= 10; u.stimUntil = gameTime + 10; addEffect({ k: 'heal', x: u.x, y: u.y, life: 0.4, max: 0.4, col: '#ff6' }); } } };
+    if (units0.some(u => u.type === 'tank')) {
+      const anyUn = units0.some(u => u.type === 'tank' && !u.sieged);
+      out[9] = { key: 'O', label: anyUn ? '공성 모드' : '전차 모드', icon: anyUn ? 'siege' : 'unsiege', desc: '공성 모드: 사거리 12, 강력한 범위 피해, 이동 불가', act: () => { for (const u of units0) if (u.type === 'tank' && u.siegeT <= 0) { if (anyUn && !u.sieged) { u.wantSiege = true; u.siegeT = 1.3; u.path = null; u.goal = null; u.target = null; u.order = { type: 'idle' }; } else if (!anyUn && u.sieged) { u.wantSiege = false; u.siegeT = 1.3; u.target = null; } } } };
+    }
+    return out;
+  }
+  // 건물
+  const b = sel[0]; const T = BT[b.type];
+  const same = sel.filter(s => s.isBld && s.type === b.type && s.done);
+  if (!b.done) { out[11] = { key: 'Escape', keyLabel: 'Esc', label: '건설 취소', icon: 'stop', act: () => cancelBuild(b) }; return out; }
+  if (T.trains) T.trains.forEach((t, i) => { const U = UT[t]; out[i] = { key: U.key, label: U.name, icon: 'u:' + t, cost: U.cost, sup: U.supply, enabled: reqMet(0, U.req), req: U.req, desc: U.desc, act: () => { const tgt = same.slice().sort((a, c) => a.queue.length - c.queue.length)[0]; train(tgt, t); } }; });
+  if (T.research) T.research.forEach((r, i) => { const R = RS[r]; if (teams[0][r]) return; out[i] = { key: R.key, label: R.name + ' 연구', icon: 'stim', cost: R.cost, enabled: !b.research, desc: R.desc, act: () => startResearch(b, r) }; });
+  if (T.trains) out[8] = { key: 'Y', label: '집결 지점', icon: 'rally', desc: '우클릭으로도 지정 가능', act: () => { mode = 'rally'; } };
+  return out;
+}
+function cardRect() { const bw = 70, bh = 58, gap = 6; const w = bw * 4 + gap * 3; return { x: SW - w - 14, y: SH - HUD_H + 16, bw, bh, gap }; }
+function clickHud(x, y, shift) {
+  const c = cardRect();
+  if (x >= c.x && y >= c.y) {
+    const col = Math.floor((x - c.x) / (c.bw + c.gap)), row = Math.floor((y - c.y) / (c.bh + c.gap));
+    if (col >= 0 && col < 4 && row >= 0 && row < 3) { const btn = commandButtons()[row * 4 + col]; if (btn && btn.enabled !== false) btn.act(); }
+    return;
+  }
+  // 정보 패널 클릭
+  const ip = infoRect();
+  if (x >= ip.x && x < ip.x + ip.w) {
+    if (selection.length > 1) {
+      const i = Math.floor((x - ip.x - 10) / 42) + Math.floor((y - ip.y - 10) / 46) * 12;
+      const e = selection[i]; if (e) { if (shift) selection = selection.filter(s => s !== e); else selection = [e]; }
+    } else if (selection.length === 1 && selection[0].isBld && selection[0].team === 0) {
+      const b = selection[0]; const qx = ip.x + 170, qy = ip.y + 104;
+      for (let i = 0; i < b.queue.length; i++) if (x >= qx + i * 46 && x < qx + i * 46 + 40 && y >= qy && y < qy + 40) cancelQueue(b, i);
+    }
+  }
+}
+function infoRect() { const m = mmRect(), c = cardRect(); return { x: m.x + m.w + 16, y: SH - HUD_H + 12, w: c.x - (m.x + m.w + 16) - 16, h: HUD_H - 24 }; }
+
+// 집결지 / 이동 모드 클릭 처리 (mode 확장)
+const _origDown = null;
+cv.addEventListener('mousedown', e => {
+  if (!running || e.button !== 0) return;
+  if (mouse.y > SH - HUD_H && !inMinimap(mouse.x, mouse.y)) return;
+  if (mode === 'rally' || mode === 'move') {
+    const w = inMinimap(mouse.x, mouse.y) ? mmToWorld(mouse.x, mouse.y) : s2w(mouse.x, mouse.y);
+    if (mode === 'rally') { for (const b of selection) if (b.isBld && b.team === 0) b.rally = { x: w.x, y: w.y }; }
+    else smartOrder(selection.filter(s => s.isUnit), w.x, w.y);
+    mode = null; mouse.down = false; e.stopImmediatePropagation();
+  }
+}, true);
+
+// ================== 렌더 ==================
+function drawUnitShape(g, type, team, x, y, a, s, u) {
+  const c = TEAM_COL[team], cm = TEAM_MID[team], cd = TEAM_DARK[team];
+  g.save(); g.translate(x, y); g.scale(s, s);
+  // 그림자
+  g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(2, 3, UT[type].r, UT[type].r * 0.7, 0, 0, 7); g.fill();
+  g.rotate(a);
+  if (type === 'tank') {
+    const sg = u && (u.sieged || (u.siegeT > 0 && u.wantSiege));
+    g.fillStyle = '#2a2d31'; g.fillRect(-13, -11, 26, 5); g.fillRect(-13, 6, 26, 5);
+    g.fillStyle = '#4a4f55'; for (let i = -12; i < 13; i += 4) { g.fillRect(i, -11, 2, 5); g.fillRect(i, 6, 2, 5); }
+    g.fillStyle = cm; g.fillRect(-12, -7, 24, 14);
+    g.fillStyle = c; g.fillRect(-10, -5, 14, 10);
+    if (sg) { g.fillStyle = '#555'; g.fillRect(-16, -15, 6, 4); g.fillRect(-16, 11, 6, 4); g.fillRect(10, -15, 6, 4); g.fillRect(10, 11, 6, 4); }
+    const ta = u && u.turretA !== undefined ? u.turretA - a : 0;
+    g.rotate(ta);
+    g.fillStyle = '#222'; g.fillRect(2, -2, sg ? 24 : 17, 4);
+    g.fillStyle = cd; g.beginPath(); g.arc(0, 0, 6.5, 0, 7); g.fill();
+    g.fillStyle = c; g.beginPath(); g.arc(-1, -1, 4, 0, 7); g.fill();
+  } else if (type === 'bike') {
+    g.fillStyle = '#1b1b1b'; g.beginPath(); g.ellipse(9, 0, 4, 2.5, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(-9, 0, 4, 2.5, 0, 0, 7); g.fill();
+    g.fillStyle = cm; g.beginPath(); g.moveTo(12, 0); g.lineTo(2, -5); g.lineTo(-10, -4); g.lineTo(-10, 4); g.lineTo(2, 5); g.closePath(); g.fill();
+    g.fillStyle = c; g.fillRect(-4, -3, 8, 6);
+    g.fillStyle = '#f2d7b3'; g.beginPath(); g.arc(-2, 0, 3, 0, 7); g.fill();
+    g.fillStyle = '#ddd'; g.fillRect(4, -3.5, 3, 1.4); g.fillRect(4, 2.1, 3, 1.4);
+  } else {
+    // 보병
+    const body = type === 'medic' ? '#e8ecef' : type === 'worker' ? '#d9a93a' : cm;
+    if (type === 'flame') { g.fillStyle = '#c96a1b'; g.fillRect(-9, -5, 5, 10); }
+    if (type === 'worker') { g.fillStyle = '#777'; g.fillRect(4, 2, 7, 2.5); }
+    else if (type === 'rifle') { g.fillStyle = '#1c1c1c'; g.fillRect(2, 1.5, 11, 2.2); }
+    else if (type === 'flame') { g.fillStyle = '#333'; g.fillRect(3, 1.5, 9, 3.2); g.fillStyle = '#ff9a3a'; g.fillRect(11, 2, 2, 2); }
+    g.fillStyle = body; g.beginPath(); g.ellipse(0, 0, 5.5, type === 'flame' ? 7.5 : 6.5, 0, 0, 7); g.fill();
+    g.fillStyle = c; g.fillRect(-4, -6, 3, 12);
+    if (type === 'medic') { g.fillStyle = '#26c26b'; g.fillRect(-2.5, -1, 5, 2); g.fillRect(-1, -2.5, 2, 5); }
+    g.fillStyle = type === 'worker' ? '#ffcf3a' : cd; g.beginPath(); g.arc(1, 0, 3.6, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.arc(0, -1, 1.6, 0, 7); g.fill();
+  }
+  g.restore();
+}
+function drawBldShape(g, b, x, y, s) {
+  const T = BT[b.type], team = b.team, c = TEAM_COL[team], cm = TEAM_MID[team], cd = TEAM_DARK[team];
+  const w = T.w * TILE * s, h = T.h * TILE * s;
+  g.save(); g.translate(x, y);
+  const p = b.done ? 1 : b.progress;
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(-w / 2 + 6 * s, -h / 2 + 8 * s, w, h);
+  if (!b.done) {
+    // 공사 중: 비계
+    g.strokeStyle = '#c9a24a'; g.lineWidth = 2 * s; g.strokeRect(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4);
+    g.beginPath(); for (let i = -w / 2; i < w / 2; i += 12 * s) { g.moveTo(i, -h / 2 + 2); g.lineTo(i + 12 * s, h / 2 - 2); } g.stroke();
+    g.save(); g.beginPath(); g.rect(-w / 2, h / 2 - h * p, w, h * p); g.clip();
+  }
+  const pad = 3 * s;
+  g.fillStyle = '#5b6168'; g.fillRect(-w / 2 + pad, -h / 2 + pad, w - pad * 2, h - pad * 2);
+  g.fillStyle = '#727982'; g.fillRect(-w / 2 + pad * 2, -h / 2 + pad * 2, w - pad * 4, h - pad * 4);
+  g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(-w / 2 + pad * 2, -h / 2 + pad * 2, w - pad * 4, 4 * s);
+  g.fillStyle = cm; g.fillRect(-w / 2 + pad, h / 2 - pad - 5 * s, w - pad * 2, 5 * s);
+  switch (b.type) {
+    case 'hq':
+      g.fillStyle = '#4b5158'; g.fillRect(-w * 0.32, -h * 0.3, w * 0.64, h * 0.5);
+      g.fillStyle = cd; g.beginPath(); g.arc(0, -h * 0.05, 15 * s, 0, 7); g.fill();
+      g.fillStyle = c; g.beginPath(); g.arc(0, -h * 0.05, 9 * s, 0, 7); g.fill();
+      g.fillStyle = '#ddd'; g.fillRect(-2 * s, -h * 0.05 - 14 * s, 4 * s, 10 * s);
+      g.fillStyle = '#30353a'; g.fillRect(w * 0.28, -h * 0.38, 10 * s, 10 * s); g.fillRect(-w * 0.28 - 10 * s, -h * 0.38, 10 * s, 10 * s);
+      break;
+    case 'depot':
+      g.fillStyle = '#4b5158'; for (let i = 0; i < 3; i++) g.fillRect(-w * 0.38, -h * 0.34 + i * 13 * s, w * 0.76, 9 * s);
+      g.fillStyle = c; g.fillRect(-w * 0.38, -h * 0.34, 6 * s, 9 * s);
+      break;
+    case 'refinery':
+      g.fillStyle = '#3d4247'; g.beginPath(); g.arc(-6 * s, -4 * s, 13 * s, 0, 7); g.fill();
+      g.fillStyle = '#5ccf7a'; g.beginPath(); g.arc(-6 * s, -4 * s, 6 * s, 0, 7); g.fill();
+      g.fillStyle = c; g.fillRect(9 * s, -18 * s, 7 * s, 26 * s);
+      break;
+    case 'barracks':
+      g.fillStyle = '#4b5158'; g.fillRect(-w * 0.36, -h * 0.36, w * 0.72, h * 0.28);
+      g.fillStyle = '#2b2f33'; g.fillRect(-12 * s, h * 0.08, 24 * s, h * 0.26);
+      g.fillStyle = c; g.fillRect(-w * 0.36, -h * 0.36, w * 0.72, 4 * s);
+      g.fillStyle = '#e0c060'; g.fillRect(-12 * s, h * 0.08, 24 * s, 3 * s);
+      break;
+    case 'academy':
+      g.fillStyle = '#4b5158'; g.beginPath(); g.moveTo(-w * 0.38, h * 0.1); g.lineTo(0, -h * 0.38); g.lineTo(w * 0.38, h * 0.1); g.closePath(); g.fill();
+      g.fillStyle = c; g.beginPath(); g.arc(0, -h * 0.08, 7 * s, 0, 7); g.fill();
+      break;
+    case 'factory':
+      g.fillStyle = '#4b5158'; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(-w * 0.38 + i * w * 0.25, -h * 0.05); g.lineTo(-w * 0.38 + i * w * 0.25 + w * 0.25, -h * 0.36); g.lineTo(-w * 0.38 + i * w * 0.25 + w * 0.25, -h * 0.05); g.fill(); }
+      g.fillStyle = '#2b2f33'; g.fillRect(-16 * s, h * 0.05, 32 * s, h * 0.3);
+      g.fillStyle = c; g.fillRect(w * 0.22, -h * 0.4, 8 * s, 14 * s);
+      break;
+    case 'turret': {
+      g.fillStyle = '#3d4247'; g.beginPath(); g.arc(0, 0, 13 * s, 0, 7); g.fill();
+      g.rotate(b.angle || (team ? 2.4 : -0.8));
+      g.fillStyle = '#222'; g.fillRect(4 * s, -4 * s, 16 * s, 3 * s); g.fillRect(4 * s, 1 * s, 16 * s, 3 * s);
+      g.fillStyle = c; g.beginPath(); g.arc(0, 0, 7 * s, 0, 7); g.fill();
+      break;
+    }
+  }
+  if (!b.done) g.restore();
+  g.restore();
+}
+function drawMineral(g, r) {
+  const x = r.x, y = r.y, sc = 0.55 + 0.45 * Math.min(1, r.amount / 1500);
+  g.save(); g.translate(x, y);
+  g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(3, 8, 14, 6, 0, 0, 7); g.fill();
+  const shards = [[-7, 2, 9, -0.3], [0, -2, 13, 0.1], [7, 3, 8, 0.4], [-2, 6, 6, -0.6], [4, -6, 7, 0.7]];
+  for (const [sx, sy, sh, ang] of shards) {
+    g.save(); g.translate(sx, sy + 4); g.rotate(ang); g.scale(sc, sc);
+    g.fillStyle = '#1d8fb8'; g.beginPath(); g.moveTo(0, -sh * 1.4); g.lineTo(4, -2); g.lineTo(0, 3); g.lineTo(-4, -2); g.closePath(); g.fill();
+    g.fillStyle = '#8be9ff'; g.beginPath(); g.moveTo(0, -sh * 1.4); g.lineTo(4, -2); g.lineTo(0, -1); g.closePath(); g.fill();
+    g.restore();
+  }
+  g.restore();
+}
+function drawGeyser(g, r) {
+  g.save(); g.translate(r.x, r.y);
+  g.fillStyle = '#3a3b30'; g.beginPath(); g.ellipse(0, 2, 28, 22, 0, 0, 7); g.fill();
+  g.fillStyle = '#25261e'; g.beginPath(); g.ellipse(0, 2, 16, 12, 0, 0, 7); g.fill();
+  if (!r.ref) { const t = gameTime * 1.5 + r.v; for (let i = 0; i < 3; i++) { const k = (t + i / 3) % 1; g.fillStyle = `rgba(110,230,130,${0.35 * (1 - k)})`; g.beginPath(); g.arc(Math.sin(i * 2 + t) * 4, -k * 22, 6 + k * 8, 0, 7); g.fill(); } }
+  g.restore();
+}
+
+function render() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = '#05070b'; ctx.fillRect(0, 0, SW, SH);
+  if (!terrCv) return;
+  const vh = viewH();
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, SW, vh); ctx.clip();
+  ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
+  const vx0 = cam.x, vy0 = cam.y, vx1 = cam.x + SW / cam.z, vy1 = cam.y + vh / cam.z;
+  const inView = (x, y, m) => x > vx0 - m && x < vx1 + m && y > vy0 - m && y < vy1 + m;
+  // 지형
+  const sx = clamp(vx0, 0, WPX), sy = clamp(vy0, 0, HPX), ex = clamp(vx1, 0, WPX), ey = clamp(vy1, 0, HPX);
+  if (ex > sx && ey > sy) ctx.drawImage(terrCv, sx, sy, ex - sx, ey - sy, sx, sy, ex - sx, ey - sy);
+  // 바닥 효과
+  for (const e of effects) {
+    if (!inView(e.x, e.y, 80)) continue;
+    if (e.k === 'rubble') { ctx.fillStyle = `rgba(30,25,20,${0.6 * Math.min(1, e.life / 5)})`; ctx.fillRect(e.x - e.w * TILE / 2, e.y - e.h * TILE / 2, e.w * TILE, e.h * TILE); ctx.fillStyle = `rgba(80,70,60,${0.6 * Math.min(1, e.life / 5)})`; for (let i = 0; i < 6; i++) ctx.fillRect(e.x - e.w * 12 + hashN(i, e.x) * e.w * 24, e.y - e.h * 12 + hashN(e.y, i) * e.h * 24, 6, 5); }
+    else if (e.k === 'corpse') { ctx.globalAlpha = Math.min(1, e.life / 2) * 0.7; ctx.fillStyle = '#5a1010'; ctx.beginPath(); ctx.ellipse(e.x, e.y, 7, 4, e.a, 0, 7); ctx.fill(); ctx.fillStyle = TEAM_DARK[e.team]; ctx.beginPath(); ctx.arc(e.x, e.y, 4, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+    else if (e.k === 'wreck') { ctx.globalAlpha = Math.min(1, e.life / 3) * 0.8; ctx.fillStyle = '#26221e'; ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 1.2, 0, 7); ctx.fill(); ctx.fillStyle = '#3d3630'; ctx.fillRect(e.x - e.r * 0.6, e.y - e.r * 0.4, e.r * 1.2, e.r * 0.8); ctx.globalAlpha = 1; }
+  }
+  // 자원
+  for (const r of res) {
+    if (!inView(r.x, r.y, 40) || !explored[idx(r.tx, r.ty)]) continue;
+    if (r.kind === 'min') drawMineral(ctx, r); else drawGeyser(ctx, r);
+    if (selection.includes(r)) { ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(r.x, r.y + 4, r.w * 18, r.w * 12, 0, 0, 7); ctx.stroke(); }
+  }
+  // 선택 원 (건물)
+  for (const b of blds) {
+    if (!inView(b.x, b.y, 100)) continue;
+    if (b.team === 1 && !b.seen) continue;
+    if (selection.includes(b)) { ctx.strokeStyle = b.team === 0 ? '#3cff7a' : '#ff4040'; ctx.lineWidth = 2; ctx.strokeRect(b.tx * TILE - 3, b.ty * TILE - 3, b.w * TILE + 6, b.h * TILE + 6); }
+    drawBldShape(ctx, b, b.x, b.y, 1);
+    if (b.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(b.tx * TILE, b.ty * TILE, b.w * TILE, b.h * TILE); }
+    if (b.hp < b.maxhp * 0.4 && b.done) { const t = gameTime * 2 + b.id; for (let i = 0; i < 2; i++) { const k = (t + i / 2) % 1; ctx.fillStyle = `rgba(60,60,60,${0.5 * (1 - k)})`; ctx.beginPath(); ctx.arc(b.x - 10 + i * 18, b.y - 10 - k * 30, 6 + k * 10, 0, 7); ctx.fill(); } if (b.hp < b.maxhp * 0.25) { ctx.fillStyle = `rgba(255,${120 + Math.sin(t * 9) * 60},30,.8)`; ctx.beginPath(); ctx.arc(b.x - 8, b.y - 4, 5 + Math.sin(t * 13) * 1.5, 0, 7); ctx.fill(); } }
+  }
+  // 유닛
+  for (const u of units) {
+    if (u.hidden || !inView(u.x, u.y, 30) || !visibleTo0(u)) continue;
+    if (selection.includes(u)) { ctx.strokeStyle = u.team === 0 ? '#3cff7a' : '#ff4040'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(u.x, u.y + 2, UT[u.type].r + 4, (UT[u.type].r + 4) * 0.72, 0, 0, 7); ctx.stroke(); }
+    if (u.type === 'tank') u.turretA = u.target ? Math.atan2(u.target.y - u.y, u.target.x - u.x) : (u.turretA !== undefined ? u.turretA + ((u.angle - u.turretA + Math.PI * 3) % (Math.PI * 2) - Math.PI) * 0.05 : u.angle);
+    drawUnitShape(ctx, u.type, u.team, u.x, u.y, u.angle, 1, u);
+    if (u.flash > 0 && UT[u.type].dmg && u.type !== 'flame') { ctx.fillStyle = '#ffec9a'; const fx = u.x + Math.cos(u.type === 'tank' ? u.turretA : u.angle) * (UT[u.type].r + 7), fy = u.y + Math.sin(u.type === 'tank' ? u.turretA : u.angle) * (UT[u.type].r + 7); ctx.beginPath(); ctx.arc(fx, fy, u.type === 'tank' ? 5 : 2.5, 0, 7); ctx.fill(); }
+    if (stimmed(u)) { ctx.strokeStyle = 'rgba(255,80,80,.6)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(u.x, u.y, UT[u.type].r + 2, 0, 7); ctx.stroke(); }
+    if (u.carry) { ctx.fillStyle = u.carryType === 'gas' ? '#5ccf7a' : '#7fe3ff'; ctx.beginPath(); ctx.arc(u.x - Math.cos(u.angle) * 5, u.y - Math.sin(u.angle) * 5, 3, 0, 7); ctx.fill(); }
+  }
+  // 체력바
+  for (const u of units) {
+    if (u.hidden || !inView(u.x, u.y, 30) || !visibleTo0(u)) continue;
+    if (selection.includes(u) || u.hp < u.maxhp) hpBar(u.x, u.y - UT[u.type].r - 7, UT[u.type].r * 2 + 4, u.hp / u.maxhp, u.team);
+  }
+  for (const b of blds) {
+    if (!inView(b.x, b.y, 100) || (b.team === 1 && !b.seen)) continue;
+    if (selection.includes(b) || b.hp < b.maxhp) hpBar(b.x, b.ty * TILE - 6, b.w * TILE - 8, b.hp / b.maxhp, b.team);
+    if (!b.done) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(b.x - 24, b.y - 5, 48, 10); ctx.fillStyle = '#e8c45a'; ctx.fillRect(b.x - 23, b.y - 4, 46 * b.progress, 8); }
+  }
+  // 공중 효과
+  for (const e of effects) {
+    if (!inView(e.x, e.y, 200)) continue;
+    const k = e.max ? 1 - e.life / e.max : 0;
+    if (e.k === 'tracer') { ctx.strokeStyle = e.col; ctx.globalAlpha = e.life / e.max; ctx.lineWidth = e.w; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.tx, e.ty); ctx.stroke(); ctx.globalAlpha = 1; }
+    else if (e.k === 'boom') { if (e.delay && k * e.max < e.delay) continue; const kk = e.delay ? (k * e.max - e.delay) / (e.max - e.delay) : k; ctx.fillStyle = `rgba(255,${200 - kk * 150},60,${1 - kk})`; ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (0.4 + kk * 0.8), 0, 7); ctx.fill(); ctx.fillStyle = `rgba(70,60,50,${0.6 * (1 - kk)})`; ctx.beginPath(); ctx.arc(e.x + 4, e.y - kk * 14, e.r * (0.3 + kk), 0, 7); ctx.fill(); }
+    else if (e.k === 'flame') { for (let i = 0; i < 7; i++) { const t = i / 6; const x = e.x + (e.tx - e.x) * t + (Math.random() - 0.5) * 8 * t, y = e.y + (e.ty - e.y) * t + (Math.random() - 0.5) * 8 * t; ctx.fillStyle = `rgba(255,${180 - t * 120},40,${0.8 * (1 - k)})`; ctx.beginPath(); ctx.arc(x, y, 3 + t * 9, 0, 7); ctx.fill(); } }
+    else if (e.k === 'shell') { const x = e.x + (e.tx - e.x) * k, y = e.y + (e.ty - e.y) * k - Math.sin(k * Math.PI) * 40; ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 7); ctx.fill(); }
+    else if (e.k === 'spark') { ctx.fillStyle = e.col || '#ffe08a'; ctx.globalAlpha = 1 - k; ctx.fillRect(e.x - 1.5, e.y - 1.5, 3, 3); ctx.globalAlpha = 1; }
+    else if (e.k === 'heal') { ctx.fillStyle = e.col || `rgba(120,255,150,${1 - k})`; ctx.globalAlpha = 1 - k; ctx.fillRect(e.x - 3, e.y - k * 12 - 1, 6, 2); ctx.fillRect(e.x - 1, e.y - k * 12 - 3, 2, 6); ctx.globalAlpha = 1; }
+    else if (e.k === 'click') { ctx.strokeStyle = e.col; ctx.globalAlpha = e.life / 0.4; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(e.x, e.y, 14 * (e.life / 0.4) + 3, 9 * (e.life / 0.4) + 2, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+  }
+  // 안개
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(fogCv, 0, 0, MW, MH, 0, 0, WPX, HPX);
+  // 기억된 적 건물 (안개 속)
+  for (const b of blds) if (b.team === 1 && b.seen && !visibleTo0(b) && inView(b.x, b.y, 100)) { ctx.globalAlpha = 0.45; drawBldShape(ctx, b, b.x, b.y, 1); ctx.globalAlpha = 1; }
+  // 집결지
+  for (const b of selection) if (b.isBld && b.team === 0 && b.rally) { ctx.strokeStyle = 'rgba(255,224,102,.6)'; ctx.setLineDash([6, 6]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.rally.x, b.rally.y); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = '#ffe066'; ctx.fillRect(b.rally.x - 1, b.rally.y - 16, 2, 16); ctx.beginPath(); ctx.moveTo(b.rally.x + 1, b.rally.y - 16); ctx.lineTo(b.rally.x + 11, b.rally.y - 12); ctx.lineTo(b.rally.x + 1, b.rally.y - 8); ctx.fill(); }
+  // 이동 경로 (선택 유닛, Shift 누르면)
+  // 건설 배치 미리보기
+  if (placing && mouse.y < vh) {
+    const w = s2w(mouse.x, mouse.y); const { tx, ty } = placeTile(w); const T = BT[placing.type];
+    for (let y = ty; y < ty + T.h; y++) for (let x = tx; x < tx + T.w; x++) {
+      let ok;
+      if (placing.type === 'refinery') ok = canPlace('refinery', tx, ty, 0); else ok = inb(x, y) && !grid[idx(x, y)] && explored[idx(x, y)];
+      ctx.fillStyle = ok ? 'rgba(60,255,120,.28)' : 'rgba(255,60,60,.35)'; ctx.fillRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
+    }
+    ctx.globalAlpha = 0.6; drawBldShape(ctx, { type: placing.type, team: 0, done: true, progress: 1 }, (tx + T.w / 2) * TILE, (ty + T.h / 2) * TILE, 1); ctx.globalAlpha = 1;
+    if (placing.type === 'turret') { ctx.strokeStyle = 'rgba(170,230,255,.4)'; ctx.beginPath(); ctx.arc((tx + 1) * TILE, (ty + 1) * TILE, BT.turret.range * TILE, 0, 7); ctx.stroke(); }
+  }
+  // 공성전차 사거리 표시
+  for (const u of selection) if (u.isUnit && u.type === 'tank' && u.sieged) { ctx.strokeStyle = 'rgba(255,200,120,.25)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(u.x, u.y, UT.tank.siege.range * TILE, 0, 7); ctx.stroke(); }
+  ctx.restore();
+
+  // 드래그 박스
+  if (mouse.down && mouse.drag) { ctx.strokeStyle = '#3cff7a'; ctx.lineWidth = 1; ctx.fillStyle = 'rgba(60,255,120,.08)'; const x = Math.min(mouse.sx, mouse.x), y = Math.min(mouse.sy, mouse.y), w = Math.abs(mouse.x - mouse.sx), h = Math.abs(Math.min(mouse.y, vh) - mouse.sy); ctx.fillRect(x, y, w, h); ctx.strokeRect(x + 0.5, y + 0.5, w, h); }
+  drawTopBar();
+  drawMessages();
+  drawHud();
+  // 커서 모드 안내
+  if (mode && mouse.in) {
+    ctx.font = `bold 13px ${FONT}`; ctx.fillStyle = mode === 'attack' ? '#ff7070' : '#ffe066';
+    ctx.fillText(mode === 'attack' ? '공격 대상 지정' : mode === 'rally' ? '집결 지점 지정' : '이동 지점 지정', mouse.x + 16, mouse.y + 4);
+    ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 9, 0, 7); ctx.moveTo(mouse.x - 14, mouse.y); ctx.lineTo(mouse.x + 14, mouse.y); ctx.moveTo(mouse.x, mouse.y - 14); ctx.lineTo(mouse.x, mouse.y + 14); ctx.stroke();
+  }
+  if (paused) { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(0, 0, SW, vh); ctx.fillStyle = '#fff'; ctx.font = `bold 36px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('일시 정지 (F10)', SW / 2, vh / 2); ctx.textAlign = 'left'; }
+}
+function hpBar(x, y, w, f, team) {
+  ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 5);
+  ctx.fillStyle = f > 0.6 ? '#3ee66f' : f > 0.3 ? '#f2c94c' : '#ef4444'; ctx.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 3);
+}
+function drawTopBar() {
+  const t = teams[0];
+  const items = [['min', Math.floor(t.min)], ['gas', Math.floor(t.gas)], ['sup', `${t.supUsed}/${t.supCap}`]];
+  let x = SW - 14;
+  ctx.font = `bold 16px ${FONT}`; ctx.textBaseline = 'middle';
+  for (let i = items.length - 1; i >= 0; i--) {
+    const [k, v] = items[i]; const s = String(v); const w = ctx.measureText(s).width + 34;
+    x -= w;
+    ctx.fillStyle = 'rgba(5,10,20,.72)'; ctx.fillRect(x - 6, 8, w + 4, 28);
+    iconRes(ctx, k, x + 9, 22);
+    ctx.fillStyle = k === 'sup' && t.supUsed >= t.supCap && t.supCap < 200 ? '#ff7070' : '#e9f0ff'; ctx.fillText(s, x + 22, 23);
+    x -= 10;
+  }
+  const m = Math.floor(gameTime / 60), s = Math.floor(gameTime % 60);
+  ctx.fillStyle = 'rgba(5,10,20,.72)'; ctx.fillRect(10, 8, 120, 28);
+  ctx.fillStyle = '#9fb6dc'; ctx.font = `bold 14px ${FONT}`; ctx.fillText(`⏱ ${m}:${String(s).padStart(2, '0')}`, 20, 23);
+  ctx.fillText(['쉬움', '보통', '어려움'][difficulty], 82, 23);
+  ctx.textBaseline = 'alphabetic';
+}
+function iconRes(g, k, x, y) {
+  if (k === 'min') { g.fillStyle = '#1d8fb8'; g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 6, y); g.lineTo(x, y + 7); g.lineTo(x - 6, y); g.closePath(); g.fill(); g.fillStyle = '#8be9ff'; g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 6, y); g.lineTo(x, y); g.closePath(); g.fill(); }
+  else if (k === 'gas') { g.fillStyle = '#2d8a46'; g.beginPath(); g.arc(x, y + 1, 7, 0, 7); g.fill(); g.fillStyle = '#7dffa0'; g.beginPath(); g.arc(x - 2, y - 1, 3, 0, 7); g.fill(); }
+  else { g.fillStyle = '#d7b450'; g.fillRect(x - 6, y - 6, 12, 12); g.fillStyle = '#8a6e22'; g.fillRect(x - 6, y - 1, 12, 2); }
+}
+function drawMessages() {
+  const vh = viewH(); ctx.textAlign = 'center'; ctx.font = `bold 16px ${FONT}`;
+  messages.forEach((m, i) => {
+    const a = clamp(4 - (gameTime - m.t), 0, 1);
+    const y = vh - 30 - (messages.length - 1 - i) * 26;
+    ctx.globalAlpha = a; ctx.fillStyle = 'rgba(0,0,0,.55)'; const w = ctx.measureText(m.text).width + 24; ctx.fillRect(SW / 2 - w / 2, y - 17, w, 24);
+    ctx.fillStyle = m.col; ctx.fillText(m.text, SW / 2, y); ctx.globalAlpha = 1;
+  });
+  ctx.textAlign = 'left';
+}
+function panel(x, y, w, h) {
+  ctx.fillStyle = 'rgba(14,20,30,.96)'; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = '#2c3e5c'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+}
+function drawHud() {
+  const y0 = SH - HUD_H;
+  const grd = ctx.createLinearGradient(0, y0, 0, SH); grd.addColorStop(0, '#1a2436'); grd.addColorStop(1, '#0b0f17');
+  ctx.fillStyle = grd; ctx.fillRect(0, y0, SW, HUD_H);
+  ctx.fillStyle = '#3d5c8f'; ctx.fillRect(0, y0, SW, 2);
+  // 미니맵
+  const m = mmRect(); panel(m.x - 3, m.y - 3, m.w + 6, m.h + 6);
+  ctx.drawImage(miniCv, m.x, m.y, m.w, m.h);
+  const sx = m.w / WPX, sy = m.h / HPX;
+  for (const r of res) if (r.seen || explored[idx(r.tx, r.ty)]) { ctx.fillStyle = r.kind === 'min' ? '#7fe3ff' : '#5ccf7a'; ctx.fillRect(m.x + r.tx * TILE * sx, m.y + r.ty * TILE * sy, Math.max(2, r.w * TILE * sx), Math.max(2, r.h * TILE * sy)); }
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(fogCv, m.x, m.y, m.w, m.h);
+  for (const b of blds) { if (b.team === 1 && !b.seen) continue; ctx.fillStyle = TEAM_COL[b.team]; ctx.fillRect(m.x + b.tx * TILE * sx, m.y + b.ty * TILE * sy, b.w * TILE * sx + 1, b.h * TILE * sy + 1); }
+  for (const u of units) { if (u.hidden || !visibleTo0(u)) continue; ctx.fillStyle = selection.includes(u) ? '#fff' : TEAM_COL[u.team]; ctx.fillRect(m.x + u.x * sx - 1, m.y + u.y * sy - 1, 2.5, 2.5); }
+  for (const p of pings) { const k = (p.life % 1); ctx.strokeStyle = `rgba(255,80,80,${k})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(m.x + p.x * sx, m.y + p.y * sy, 4 + (1 - k) * 14, 0, 7); ctx.stroke(); }
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.strokeRect(m.x + cam.x * sx, m.y + cam.y * sy, SW / cam.z * sx, viewH() / cam.z * sy);
+  // 정보 패널
+  const ip = infoRect(); panel(ip.x, ip.y, ip.w, ip.h);
+  drawInfo(ip);
+  // 명령 카드
+  const c = cardRect(); panel(c.x - 8, c.y - 8, c.bw * 4 + c.gap * 3 + 16, c.bh * 3 + c.gap * 2 + 16);
+  const btns = commandButtons(); let hover = null;
+  btns.forEach((b, i) => {
+    const col = i % 4, row = Math.floor(i / 4); const x = c.x + col * (c.bw + c.gap), y = c.y + row * (c.bh + c.gap);
+    ctx.fillStyle = '#121a28'; ctx.fillRect(x, y, c.bw, c.bh);
+    if (!b) return;
+    const hov = mouse.x >= x && mouse.x < x + c.bw && mouse.y >= y && mouse.y < y + c.bh; if (hov) hover = { b, x, y };
+    const afford = !b.cost || (teams[0].min >= b.cost[0] && teams[0].gas >= b.cost[1]);
+    ctx.fillStyle = hov ? '#2a4572' : '#1d2d48'; ctx.fillRect(x, y, c.bw, c.bh);
+    ctx.strokeStyle = b.enabled === false ? '#3a3f48' : afford ? '#4d7fd0' : '#7a5a3a'; ctx.strokeRect(x + 0.5, y + 0.5, c.bw - 1, c.bh - 1);
+    ctx.globalAlpha = b.enabled === false ? 0.35 : 1;
+    drawCmdIcon(b.icon, x + c.bw / 2, y + c.bh / 2 - 6);
+    ctx.font = `11px ${FONT}`; ctx.fillStyle = '#cfdcf5'; ctx.textAlign = 'center'; ctx.fillText(b.label.length > 6 ? b.label.slice(0, 6) : b.label, x + c.bw / 2, y + c.bh - 6); ctx.textAlign = 'left';
+    ctx.font = `bold 11px ${FONT}`; ctx.fillStyle = '#ffd34d'; ctx.fillText(b.keyLabel || b.key, x + 4, y + 13);
+    ctx.globalAlpha = 1;
+  });
+  if (hover) {
+    const b = hover.b; const lines = [b.label + `  [${b.keyLabel || b.key}]`];
+    if (b.cost) lines.push(`광물 ${b.cost[0]}` + (b.cost[1] ? `  가스 ${b.cost[1]}` : '') + (b.sup ? `  보급 ${b.sup}` : ''));
+    if (b.enabled === false && b.req) lines.push(`필요: ${BT[b.req].name}`);
+    if (b.desc) lines.push(b.desc);
+    ctx.font = `13px ${FONT}`; const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 20; const h = lines.length * 19 + 12;
+    const tx = Math.min(hover.x, SW - w - 8), ty = hover.y - h - 8;
+    ctx.fillStyle = 'rgba(8,12,20,.95)'; ctx.fillRect(tx, ty, w, h); ctx.strokeStyle = '#4d7fd0'; ctx.strokeRect(tx + 0.5, ty + 0.5, w - 1, h - 1);
+    lines.forEach((l, i) => { ctx.fillStyle = i === 0 ? '#fff' : (l.startsWith('필요') ? '#ff9a7a' : '#aac0e6'); ctx.fillText(l, tx + 10, ty + 22 + i * 19); });
+  }
+}
+function drawCmdIcon(icon, x, y) {
+  ctx.save(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#cfe0ff'; ctx.fillStyle = '#cfe0ff';
+  if (icon.startsWith('u:')) { drawUnitShape(ctx, icon.slice(2), 0, x, y, -Math.PI / 2, 1.5, null); }
+  else if (icon.startsWith('b:')) { const t = icon.slice(2); const T = BT[t]; const s = 30 / (Math.max(T.w, T.h) * TILE); drawBldShape(ctx, { type: t, team: 0, done: true, progress: 1 }, x, y, s); }
+  else if (icon === 'move') { ctx.beginPath(); ctx.moveTo(x - 10, y + 8); ctx.lineTo(x + 8, y - 8); ctx.moveTo(x + 8, y - 8); ctx.lineTo(x, y - 8); ctx.moveTo(x + 8, y - 8); ctx.lineTo(x + 8, y); ctx.stroke(); }
+  else if (icon === 'stop') { ctx.fillStyle = '#e45d5d'; ctx.fillRect(x - 9, y - 9, 18, 18); }
+  else if (icon === 'attack') { ctx.strokeStyle = '#ff8a8a'; ctx.beginPath(); ctx.moveTo(x - 10, y + 10); ctx.lineTo(x + 8, y - 8); ctx.moveTo(x + 10, y + 10); ctx.lineTo(x - 8, y - 8); ctx.stroke(); }
+  else if (icon === 'hold') { ctx.beginPath(); ctx.moveTo(x - 9, y + 10); ctx.lineTo(x - 9, y - 10); ctx.lineTo(x + 9, y - 10); ctx.lineTo(x + 9, y + 10); ctx.stroke(); }
+  else if (icon === 'gather') { iconRes(ctx, 'min', x, y); }
+  else if (icon === 'build') { ctx.strokeStyle = '#ffd060'; ctx.beginPath(); ctx.moveTo(x - 9, y + 9); ctx.lineTo(x + 5, y - 5); ctx.stroke(); ctx.fillStyle = '#ffd060'; ctx.fillRect(x + 1, y - 11, 10, 6); }
+  else if (icon === 'stim') { ctx.fillStyle = '#ff6b6b'; ctx.fillRect(x - 3, y - 10, 6, 14); ctx.fillStyle = '#ddd'; ctx.fillRect(x - 1, y + 4, 2, 7); }
+  else if (icon === 'siege' || icon === 'unsiege') { drawUnitShape(ctx, 'tank', 0, x, y, -Math.PI / 2, 1.3, { sieged: icon === 'siege', siegeT: 0 }); }
+  else if (icon === 'rally') { ctx.fillStyle = '#ffe066'; ctx.fillRect(x - 6, y - 10, 2, 20); ctx.beginPath(); ctx.moveTo(x - 4, y - 10); ctx.lineTo(x + 9, y - 5); ctx.lineTo(x - 4, y); ctx.fill(); }
+  else if (icon === 'back') { ctx.beginPath(); ctx.moveTo(x + 8, y); ctx.lineTo(x - 8, y); ctx.moveTo(x - 8, y); ctx.lineTo(x - 2, y - 6); ctx.moveTo(x - 8, y); ctx.lineTo(x - 2, y + 6); ctx.stroke(); }
+  ctx.restore();
+}
+function drawInfo(ip) {
+  const sel = selection;
+  ctx.textBaseline = 'alphabetic';
+  if (!sel.length) {
+    ctx.fillStyle = '#6f84a8'; ctx.font = `14px ${FONT}`;
+    const t = teams[0]; const w = units.filter(u => u.team === 0 && u.type === 'worker').length; const a = units.filter(u => u.team === 0 && u.type !== 'worker').length;
+    ctx.fillText(`일꾼 ${w}명 · 병력 ${a}기`, ip.x + 18, ip.y + 32);
+    ctx.fillText('유닛을 드래그해서 선택하고, 우클릭으로 명령하세요.', ip.x + 18, ip.y + 58);
+    ctx.fillText('일꾼 선택 → B: 건설 메뉴  |  건물 선택 → 단축키로 생산', ip.x + 18, ip.y + 82);
+    return;
+  }
+  if (sel.length === 1) {
+    const e = sel[0];
+    // 초상
+    ctx.fillStyle = '#0a0f18'; ctx.fillRect(ip.x + 12, ip.y + 12, 140, 140); ctx.strokeStyle = '#2c3e5c'; ctx.strokeRect(ip.x + 12.5, ip.y + 12.5, 139, 139);
+    const cx = ip.x + 82, cy = ip.y + 82;
+    if (e.isUnit) drawUnitShape(ctx, e.type, e.team, cx, cy, -Math.PI / 2 + Math.sin(gameTime) * 0.2, 4.2, e);
+    else if (e.isBld) { const T = BT[e.type]; drawBldShape(ctx, e, cx, cy, 110 / (Math.max(T.w, T.h) * TILE)); }
+    else if (e.isRes) { ctx.save(); ctx.translate(cx - e.x * 3, cy - e.y * 3); ctx.scale(3, 3); e.kind === 'min' ? drawMineral(ctx, e) : drawGeyser(ctx, e); ctx.restore(); }
+    const x = ip.x + 170;
+    ctx.font = `bold 20px ${FONT}`; ctx.fillStyle = e.isRes ? '#bfe9ff' : TEAM_COL[e.team];
+    const name = e.isUnit ? UT[e.type].name : e.isBld ? BT[e.type].name : (e.kind === 'min' ? '광물' : (e.ref ? '정제소' : '가스 간헐천'));
+    ctx.fillText(name + (e.isUnit && e.sieged ? ' (공성)' : '') + (e.isBld && !e.done ? ' (건설 중)' : ''), x, ip.y + 36);
+    ctx.font = `14px ${FONT}`; ctx.fillStyle = '#aec0de';
+    if (e.isRes) { ctx.fillText(`남은 양: ${e.amount}`, x, ip.y + 64); return; }
+    ctx.fillText(`체력 ${Math.ceil(e.hp)} / ${e.maxhp}`, x, ip.y + 62);
+    if (e.isUnit) {
+      const T = UT[e.type];
+      const dm = e.sieged ? T.siege.dmg : T.dmg;
+      ctx.fillText(T.heal ? `치료 ${T.heal}/초  ·  방어력 ${T.armor}` : `공격력 ${dm}  ·  방어력 ${T.armor}  ·  사거리 ${e.sieged ? T.siege.range : T.range}`, x, ip.y + 86);
+      ctx.fillText(`처치 ${e.kills}` + (e.carry ? `  ·  운반 중: ${e.carryType === 'gas' ? '가스' : '광물'} ${e.carry}` : '') + (stimmed(e) ? '  ·  스팀팩!' : ''), x, ip.y + 110);
+      const st = { idle: '대기', move: '이동 중', amove: '공격 이동 중', attack: '공격 중', gather: '자원 채취 중', build: '건설 중', hold: '위치 사수' }[e.order.type];
+      ctx.fillStyle = '#7f93b5'; ctx.fillText(e.target && e.order.type !== 'gather' ? '교전 중' : st, x, ip.y + 134);
+    } else {
+      const T = BT[e.type];
+      if (!e.done) { bar(x, ip.y + 80, 260, e.progress, '#e8c45a'); ctx.fillStyle = '#aec0de'; ctx.fillText(`건설 진행 ${Math.floor(e.progress * 100)}%  (Esc: 취소)`, x, ip.y + 112); return; }
+      if (e.type === 'refinery' && e.geyser) ctx.fillText(`남은 가스: ${e.geyser.amount}`, x, ip.y + 86);
+      else if (T.supply) ctx.fillText(`보급 +${T.supply}`, x, ip.y + 86);
+      else ctx.fillText(T.desc, x, ip.y + 86);
+      if (e.team === 0 && e.queue.length) {
+        for (let i = 0; i < 5; i++) {
+          const qx = x + i * 46, qy = ip.y + 104;
+          ctx.fillStyle = '#0a0f18'; ctx.fillRect(qx, qy, 40, 40); ctx.strokeStyle = '#2c3e5c'; ctx.strokeRect(qx + 0.5, qy + 0.5, 39, 39);
+          const q = e.queue[i]; if (!q) continue;
+          drawUnitShape(ctx, q.unit, 0, qx + 20, qy + 20, -Math.PI / 2, 1.4, null);
+          if (i === 0) { ctx.fillStyle = 'rgba(232,196,90,.85)'; ctx.fillRect(qx, qy + 36, 40 * q.t / UT[q.unit].time, 4); }
+        }
+        ctx.fillStyle = '#6f84a8'; ctx.font = `12px ${FONT}`; ctx.fillText('클릭하면 취소', x + 236, ip.y + 130);
+      }
+      if (e.research) { bar(x, ip.y + 108, 220, e.research.t / RS[e.research.id].time, '#ff7b7b'); ctx.fillStyle = '#aec0de'; ctx.fillText(RS[e.research.id].name + ' 연구 중', x, ip.y + 140); }
+      if (e.type === 'academy' && teams[0].stim) { ctx.fillStyle = '#ff9a9a'; ctx.fillText('스팀팩 연구 완료', x, ip.y + 140); }
+    }
+    return;
+  }
+  // 여러 개
+  sel.forEach((e, i) => {
+    const x = ip.x + 10 + (i % 12) * 42, y = ip.y + 10 + Math.floor(i / 12) * 46;
+    if (x + 40 > ip.x + ip.w) return;
+    ctx.fillStyle = '#0a0f18'; ctx.fillRect(x, y, 38, 42); ctx.strokeStyle = '#2c3e5c'; ctx.strokeRect(x + 0.5, y + 0.5, 37, 41);
+    if (e.isUnit) drawUnitShape(ctx, e.type, e.team, x + 19, y + 18, -Math.PI / 2, 1.4, e);
+    else if (e.isBld) drawBldShape(ctx, e, x + 19, y + 18, 28 / (Math.max(e.w, e.h) * TILE));
+    const f = e.hp / e.maxhp; ctx.fillStyle = f > 0.6 ? '#3ee66f' : f > 0.3 ? '#f2c94c' : '#ef4444'; ctx.fillRect(x + 3, y + 36, 32 * f, 3);
+  });
+  ctx.fillStyle = '#7f93b5'; ctx.font = `13px ${FONT}`;
+  const cnt = {}; for (const e of sel) if (e.isUnit) cnt[UT[e.type].name] = (cnt[UT[e.type].name] || 0) + 1;
+  ctx.fillText(Object.entries(cnt).map(([k, v]) => `${k} ${v}`).join('  ·  '), ip.x + 12, ip.y + ip.h - 12);
+}
+function bar(x, y, w, f, col) { ctx.fillStyle = '#0a0f18'; ctx.fillRect(x, y, w, 12); ctx.fillStyle = col; ctx.fillRect(x + 1, y + 1, (w - 2) * clamp(f, 0, 1), 10); }
+
+// ================== 루프 ==================
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (running && !paused) {
+    // 카메라
+    const sp = 900 * dt / cam.z;
+    if (keys.ArrowLeft) cam.x -= sp; if (keys.ArrowRight) cam.x += sp; if (keys.ArrowUp) cam.y -= sp; if (keys.ArrowDown) cam.y += sp;
+    if (mouse.in && !mouse.down && document.hasFocus()) {
+      const m = 6; if (mouse.x < m) cam.x -= sp; if (mouse.x > SW - m) cam.x += sp; if (mouse.y < m) cam.y -= sp; if (mouse.y > SH - m) cam.y += sp;
+    }
+    clampCam();
+    update(dt);
+  }
+  if (units) render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+document.querySelectorAll('#menu .btn').forEach(b => b.addEventListener('click', () => startGame(+b.dataset.d)));
+document.getElementById('again').addEventListener('click', () => { document.getElementById('end').hidden = true; document.getElementById('menu').hidden = false; });
+window.__game = { get units() { return units; }, get blds() { return blds; }, get teams() { return teams; }, get time() { return gameTime; }, update, startGame, smartOrder, train, cam, centerOn, get selection() { return selection; }, set selection(v) { selection = v; }, orderBuild, pay, canPlace, aiFindSpot };
+</script>
+</body>
+</html>
