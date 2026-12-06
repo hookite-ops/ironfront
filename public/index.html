@@ -87,6 +87,7 @@ button{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webk
       <div><b>Space</b> 마지막 경보 위치</div>
       <div><b>우클릭(공병)</b> 다친 건물 수리</div>
       <div><b>Shift+클릭</b> 성벽 이어 짓기</div>
+      <div><b>언덕 위</b> 사거리 +1, 아래에서 쏘면 피해 -25%</div>
     </div>
     <div id="touchHelp"><b>탭</b> 유닛 선택 · 선택한 채로 땅/적/광석을 탭하면 이동·공격·채취<br><b>한 손가락 끌기</b> 화면 이동 · <b>두 손가락</b> 확대/축소<br><b>꾹 눌렀다 끌기</b> 범위 선택 · <b>두 번 탭</b> 같은 유닛 전체 선택<br><b>왼쪽 위 버튼</b> 병력 전체 · 일꾼 · 선택 해제</div>
   </div>
@@ -205,12 +206,14 @@ const idx = (x, y) => y * MW + x;
 const inb = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH;
 const walk = (x, y) => inb(x, y) && grid[idx(x, y)] === 0;
 const navWalk = (x, y) => { if (!inb(x, y)) return false; const t = ttype[idx(x, y)]; return (t === 6 || t === 9 || t === 8) && !(grid[idx(x, y)] & B_BLOCK); };
-const MAP = {"n":96,"rows":["WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwwwwwwwwwwWWWWWWWWWWWWWWWWWWwwwwwwwwwwwwwWWWW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwwwwwwwSwwwwWWWWWWWWWWWWWWWWwwwSSSSTSSSSwwwWWW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwwSSSSSSSSSSwwwWWWWWWWWWWWWwwwwwTTTT.....SSTwwWW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwwSSS.......SSwwwWWWWWWWwwwwwwwSTTTTT......STwwWW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwSS..........SSSwwwWWWwwwwSTSSSSTTTTT.......TTwwW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwSS............SSSSwwWwwwSSS..................TwwW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwS................SSwwwwSS....................TSww","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwTS.................SwwwwS.....................SSww","WWWWWWWWWWWWWWWWWWwwwwwWWWWWWWWWWWWWWWWWWWWWWwwS.................SwwwwS......................SSw","WWWWWWWWWWWWWWWWwwwwwwwwwwwwwwWWWWWWWWWWWWWWWwwSS...............SSwwwwS......................SSw","WWWWWWWWWWWWWWWWwwSSSSSSwwwwwwwWWWWWWWWWWWWWWWwwSS..............SBBBBBS.......................TS","WWWWWWWWWWWWWWWwwKS...SSSTTTSwwwWWWWWWWWWWWWWWBBBS.............SBBBBBBSS......................SS","WWWWWWWWWWWWWWwwKK..........SSwwWWWWWWWWWWWBBBBBBS............SSwBBBBBBS......................SS","WWWWWWWWWWWWWWwwKK...........SSwwWWWWWWWBBBBBBBBBS............SwwWWWWwwSSK....................SS","WWWWWWWWWWWWWWwTT............SSwwWWWBBBBBBBBBBBwwS...........SSwwWWWWwwSSKK..................SSw","WWWWWWWWWWWWWwwTT.............SSwBBBBBBBBBBBWWWwwS..........SSwwWWWWWwwKKKK.................SSww","WWWWWWWWWWWWWwwTS..............SSBBBBBBBWWWWWWWwwSS........SSSwwWWWWWwwKKKK................STwwW","WWWWWWWWWWWWWWwTS...............SSBBBWWWWWWWWWWWwwSSSS....SSwwwWWWWWWwwKKK.................SwwwW","WWWWWWWWWWWWWWwSS................SSwwWWWWWWWWWWWwwwwwSSSSSSwwwWWWWWWWWwwT..................SwwWW","WWWWWWWWWWWWWWwwS.................SwwWWWWWWWWWWWWWwwBBBBSwwwwWWWWWWWWWwwSSS..T.............SwwWW","WWWWWWWWWWWWWWwSS.................SSwWWWWWWWWWWWWWWWBBBwwwwWWWWWWWWWWWWwwSTSTTT........T...SwWWW","WWWWWWWWWWWWWwwSS.................SwwWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWwwwSTTTTTTT..TTT..KSwWWW","WWWWWWWWWWWWWwwS.................TSwwWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWwwwwTTTTTT....KKKKKwWWW","WWWWWWWWWWWWWwTT................TTwwWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWwwwTTTT....KKKKKwwWWW","WWWWWWWWWWWWWwTTT..............TTwwWWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWWWWWWWWwwTSSSS...KKKKwwWWW","WWWWWWWWWWWWWwTTTT...........STTwwwWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWwwwSSSSSSKKKwwWWWW","WWWWWWWWWWWWWwwTTTT........SSTTwwwWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWwwwBBBwwwwwwWWWWW","WWWWWWWWWWWWWwwwTSSS......SSTwwwWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBwwwwwWWWWWW","WWWWWWWWWWWWWWWwwwwSSS...SSwwwwWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWWwwBSSSSSTwwwWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWWWBBBBSSwwwWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWWWBBBwwwwwWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWWBBBBWWwWWWWWWWWWWWWWWWWWWWWWWwwwwBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWwwwwwwwwBBBBwwWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWWWWWwwwwSSSSSSSSSSwwwWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWWWWWwwTTTSSSSSSSSSSSwwWWWWWWWWWWWWWWWWWWWWWWWWWBBBwwwwWWWWWWW","WWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWwwwwSTTT...K....KKKSwwWWWWWWWWWWWWWWWWWWWWWWWWBBBwwwwwwWWWWW","WWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWwwwwSTSTTT..KKK...KKKSSwwwWWWWWWWWWWWWWWWWWwwwwwBBSSSSTwwwWWWW","WWWWWWWWWwwWWWWBBBWWWWWWWWWWWWWWWwwSSSSSS......K....KKKSSSwwwWWWWWWWWWWWWWWWwwwwwwSSS...SSSwwWWW","WWWWWWWwwwwwwWBBBBWWWWWWWWWWWWWWwwTTS....................SSwwWWWWWWWWWWWWWWwwSSSSSS......SSwwWWW","WWWWWWwwwTTTwwBBBWWWWWWWWWWWWWWWwwTT......................SSwwWWWWWWWWWWWWWwwSS...........SSwWWW","WWWWWwwwSSTTSSBBBWWWWWWWWWWWWWWWwwTTTTT....................TTwwWWWWWWWWWWWWwSS............SSwwWW","WWWWWwwSS...SSSBBwWWWWWWWWWWWWWWwwTTTTTT......CCCC........KKKwwWWWWWWWWWWWwwSS.............SwWWW","WWWWwwSS......SSSwwwWWWWWWWWWWWWWwTTTTTT....RRCCCCCC.....KKKKKwwWWWWWWWWWWwwS.............SSwWWW","WWwwwSS........SSSwwwWWWWWWWWWWWWwTTTTTTT..RRRRHHHHCC....KKKKSwwWWWWWWWWWwwSS.............SSwWWW","WWwwSS...........SSSwwWWWWWWWWWWwwwSTTTT...RRRHHHHHHC....KKKKSSwwWBBBBBBBBSS..............SSwwWW","WwwSS..............SSwwWWWWWWWWWwwS..TTT..CCRHHHHHHHCC....KKKSSBBBBBBBBBBBS................SwwWW","WwwSS...............SSwwWWWWWWBBBSS..TTT..CCHHHHHHHHCC..TT...SSBBBBBBBBBBBS................SSwWW","WWwSS................SBBBBBBBBBBBSS...TT..CCHHHHHHHHCC..TTT..SSBBBWWWWWWwwSS...............SSwwW","WWwwS................SBBBBBBBBBBBSSKKK....CCHHHHHHHRCC..TTT..SwwWWWWWWWWWwwSS..............SSwwW","WWwwSS..............SSBBBBBBBBWwwSSKKKK....CHHHHHHRRR...TTTTSwwwWWWWWWWWWWwwSSS...........SSwwWW","WWWwSS.............SSwwWWWWWWWWWwwSKKKK....CCHHHHRRRR..TTTTTTTwWWWWWWWWWWWWwwwSSS........SSwwwWW","WWWwSS.............SwwWWWWWWWWWWwwKKKKK.....CCCCCCRR....TTTTTTwWWWWWWWWWWWWWwwwSSS......SSwwWWWW","WWWwS.............SSwwWWWWWWWWWWWwwKKK........CCCC......TTTTTTwwWWWWWWWWWWWWWWwBBSSS...SSwwWWWWW","WWwwSS............SSwWWWWWWWWWWWWwwTT....................TTTTTwwWWWWWWWWWWWWWWWBBBSSTTSSwwwWWWWW","WWWwSS...........SSwwWWWWWWWWWWWWWwwSS......................TTwwWWWWWWWWWWWWWWWBBBwwTTTwwwWWWWWW","WWWwwSS......SSSSSSwwWWWWWWWWWWWWWWwwSS....................STTwwWWWWWWWWWWWWWWBBBBWwwwwwwWWWWWWW","WWWwwSSS...SSSwwwwwwWWWWWWWWWWWWWWWwwwSSSKKK....K......SSSSSSwwWWWWWWWWWWWWWWWBBBWWWWwwWWWWWWWWW","WWWWwwwTSSSSBBwwwwwWWWWWWWWWWWWWWWWWwwwSSKKK...KKK..TTTSTSwwwwWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWW","WWWWWwwwwwwBBBWWWWWWWWWWWWWWWWWWWWWWWWwwSKKK....K...TTTSwwwwWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWW","WWWWWWWwwwwBBBWWWWWWWWWWWWWWWWWWWWWWWWWwwSSSSSSSSSSSTTTwwWWWWWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWwwwSSSSSSSSSSwwwwWWWWWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWwwBBBBwwwwwwwwWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBwwwwWWWWWWWWWWWWWWWWWWWWWWwWWBBBBWWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWwwwwwBBBWWWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWwwwSSBBBBWWWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWwwwTSSSSSBwwWWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWwwwwSS...SSSwwwwWWWWWWWWWWWWWWW","WWWWWWwwwwwBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWwwwTSS......SSSTwwwWWWWWWWWWWWWW","WWWWWwwwwwwBBBwwwWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWwwwTTSS........TTTTwwWWWWWWWWWWWWW","WWWWwwKKKSSSSSSwwwWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWwwwTTS...........TTTTwWWWWWWWWWWWWW","WWWwwKKKK...SSSSTwwWWWWWWWWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWWwwTT..............TTTwWWWWWWWWWWWWW","WWWwwKKKKK....TTTTwwwWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWwwTT................TTwWWWWWWWWWWWWW","WWWwKKKKK....TTTTTTwwwwWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWwwST.................SwwWWWWWWWWWWWWW","WWWwSK..TTT..TTTTTTTSwwwWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWwwS.................SSwwWWWWWWWWWWWWW","WWWwS...T........TTTSTSwwWWWWWWWWWWWWwwwwBBBWWWWWWWWWWWWWWWwSS.................SSwWWWWWWWWWWWWWW","WWwwS.............T..SSSwwWWWWWWWWWwwwwSBBBBwwWWWWWWWWWWWWWwwS.................SwwWWWWWWWWWWWWWW","WWwwS..................TwwWWWWWWWWwwwSSSSSSwwwwwWWWWWWWWWWWwwSS................SSwWWWWWWWWWWWWWW","WwwwS.................KKKwwWWWWWWwwwSS....SSSSwwWWWWWWWWWWWBBBSS...............STwWWWWWWWWWWWWWW","WwwTS................KKKKwwWWWWWwwSSS........SSwwWWWWWWWBBBBBBBSS..............STwwWWWWWWWWWWWWW","wwSS.................KKKKwwWWWWWwwSS..........SwwWWWBBBBBBBBBBBwSS.............TTwwWWWWWWWWWWWWW","wSS..................KKSSwwWWWWwwSS...........SwwBBBBBBBBBBBWWWwwSS............TTwWWWWWWWWWWWWWW","SS....................KSSwwWWWWwwS............SBBBBBBBBBWWWWWWWwwSS...........KKwwWWWWWWWWWWWWWW","SS......................SBBBBBBwSS............SBBBBBBWWWWWWWWWWWwwSS..........KKwwWWWWWWWWWWWWWW","SS......................SSBBBBBBS.............SBBBWWWWWWWWWWWWWWwwwSTTTSSS...SKwwWWWWWWWWWWWWWWW","ST.......................SBBBBBS..............SSwwWWWWWWWWWWWWWWWwwwwwwwSSSSSSwwWWWWWWWWWWWWWWWW","wSS......................SwwwwSS...............SSwwWWWWWWWWWWWWWWWwwwwwwwwwwwwwwWWWWWWWWWWWWWWWW","wSS......................SwwwwS.................SwwWWWWWWWWWWWWWWWWWWWWWWwwwwwWWWWWWWWWWWWWWWWWW","wwSS.....................SwwwwS.................STwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","wwST....................SSwwwwSS................SwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WwwT..................SSSwwwWwwSSSS............SSwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WwwTT.......TTTTTSSSSTSwwwwWWWwwwSSS..........SSwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WWwwTS......TTTTTSwwwwwwwWWWWWWWwwwSS.......SSSwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WWwwTSS.....TTTTwwwwwWWWWWWWWWWWWwwwSSSSSSSSSSwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WWWwwwSSSSTSSSSwwwWWWWWWWWWWWWWWWWwwwwSwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WWWWwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"],"res":[["farm",14,87],["farm",80,7],["farm",10,87],["farm",84,7],["farm",18,85],["farm",76,9],["farm",13,76],["farm",81,18],["gold",6,77],["gold",88,17],["oil",17,80],["oil",77,14],["farm",32,85],["farm",62,9],["farm",37,81],["farm",57,13],["farm",42,79],["farm",52,15],["gold",44,82],["gold",50,12],["oil",44,85],["oil",50,9],["farm",17,50],["farm",77,44],["farm",6,49],["farm",88,45],["farm",7,45],["farm",87,49],["gold",11,43],["gold",83,51],["oil",14,45],["oil",80,49],["farm",28,18],["farm",66,76],["farm",28,21],["farm",66,73],["farm",19,14],["farm",75,80],["gold",19,24],["gold",75,70],["oil",24,13],["oil",70,81],["gold",41,43],["gold",53,51],["oil",41,50],["oil",53,44]],"hqs":[[11,82],[81,11],[38,85],[54,8],[10,49],[82,44],[22,19],[70,74]]};
+const MAP = {"n":96,"rows":["WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwwwwwwwwwwWWWWWWWWWWWWWWWWWWwwwwwwwwwwwwwWWWW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwwwwwwwTwwwwWWWWWWWWWWWWWWWWwwwTSSSSSSSSwwwWWW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwwSSSSCCCCSSwwwWWWWWWWWWWWWwwwwwCCCT.....SSTwwWW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwwSSS.CCHHCCSSwwwWWWWWWWwwwwwwwCCCCCC......STwwWW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwSS..CCHHHHCCSSSwwwWWWwwwwSSTSSCHHHHCC......TTwwW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwSS...CCHHHHCC.SSSSwwWwwwSTS...CCHHHHHC.......SwwW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwS.....CRRRHC.....SSwwwwTS.....CHHHHHHC.......TSww","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwSS.....RRRRCC......SwwwwS......CCHHHHHC.......SSww","WWWWWWWWWWWWWWWWWWwwwwwWWWWWWWWWWWWWWWWWWWWWWwwS.....RRRC........SwwwwS.......CRRRHCC........SSw","WWWWWWWWWWWWWWWWwwwwwwwwwwwwwwWWWWWWWWWWWWWWWwwSS....RRR........SSwwwwS.......CRRRCC.........SSw","WWWWWWWWWWWWWWWWwwSSSSSSwwwwwwwWWWWWWWWWWWWWWWwwSS..............SBBBBBS........RRR............SS","WWWWWWWWWWWWWWWwwKT...SSSTTTSwwwWWWWWWWWWWWWWWBBBS.............SBBBBBBSS.......RRR............SS","WWWWWWWWWWWWWWwwKKTCC.......SSwwWWWWWWWWWWWBBBBBBS............SSwBBBBBBS......................SS","WWWWWWWWWWWWWWwwKCCCCCC......SSwwWWWWWWWBBBBBBBBBS............SwwWWWWwwSSK....................SS","WWWWWWWWWWWWWWwTTCHHHHC......SSwwWWWBBBBBBBBBBBwwS...........SSwwWWWWwwSSKK..................SSw","WWWWWWWWWWWWWwwTCCHHHHC.......SSwBBBBBBBBBBBWWWwwS..........SSwwWWWWWwwKKKK.................TSww","WWWWWWWWWWWWWwwTCCHHHRC........SSBBBBBBBWWWWWWWwwSS........SSSwwWWWWWwwKKKK................STwwW","WWWWWWWWWWWWWWwTSCHRRRC.........SSBBBWWWWWWWWWWWwwSSSS....SSwwwWWWWWWwwKKK.................SwwwW","WWWWWWWWWWWWWWwSSCCRRRR..........SSwwWWWWWWWWWWWwwwwwSSSSSSwwwWWWWWWWWwwS..................SwwWW","WWWWWWWWWWWWWWwwS..RRRR...........SwwWWWWWWWWWWWWWwwBBBBSwwwwWWWWWWWWWwwSSS..T.............SwwWW","WWWWWWWWWWWWWWwSS...RR............SSwWWWWWWWWWWWWWWWBBBwwwwWWWWWWWWWWWWwwSSSTTT........T...TwWWW","WWWWWWWWWWWWWwwSS.................SwwWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWwwwSTTTTTTT..TTT..KTwWWW","WWWWWWWWWWWWWwwS.................SSwwWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWwwwwTTTTTT....KKKKKwWWW","WWWWWWWWWWWWWwTT................TTwwWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWwwwTTTT....KKKKKwwWWW","WWWWWWWWWWWWWwTTT..............TTwwWWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWWWWWWWWwwTSSSS...KKKKwwWWW","WWWWWWWWWWWWWwTTTT...........STTwwwWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWwwwSSSSSSKKKwwWWWW","WWWWWWWWWWWWWwwTTTT........SSTTwwwWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWwwwBBBwwwwwwWWWWW","WWWWWWWWWWWWWwwwTSSS......SSTwwwWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBwwwwwWWWWWW","WWWWWWWWWWWWWWWwwwwSSS...SSwwwwWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWWwwBSSSSSTwwwWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWWWBBBBSSwwwWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWWWBBBwwwwwWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWWBBBBWWwWWWWWWWWWWWWWWWWWWWWWWwwwwBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWwwwwwwwwBBBBwwWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWWWWWwwwwSSSSSSSSSSwwwWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWWWWWwwTTTSSSSSSSSSSSwwWWWWWWWWWWWWWWWWWWWWWWWWWBBBwwwwWWWWWWW","WWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWwwwwTTTT...K....KKKTwwWWWWWWWWWWWWWWWWWWWWWWWWBBBwwwwwwWWWWW","WWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWwwwwSSTTTT..KKRRRRKKKTTwwwWWWWWWWWWWWWWWWWWwwwwwBBSSSSSwwwWWWW","WWWWWWWWWwwWWWWBBBWWWWWWWWWWWWWWWwwSSSSSS.....CCRRRRKKKTTTwwwWWWWWWWWWWWWWWWwwwwwwSSS...SSSwwWWW","WWWWWWWwwwwwwWBBBBWWWWWWWWWWWWWWwwSST......CCCCCRRRRCTTTTTTwwWWWWWWWWWWWWWWwwSSSSSS......SSwwWWW","WWWWWWwwwTTTwwBBBWWWWWWWWWWWWWWWwwSS......CCHHHHRRRRCCTTTTTTwwWWWWWWWWWWWWWwwSS...........SSwWWW","WWWWWwwwSSTTSSBBBWWWWWWWWWWWWWWWwwS.TTT..CCHHHHHHHHHHCCTTTTTTwwWWWWWWWWWWWWwSS............SSwwWW","WWWWWwwSS...SSSBBwWWWWWWWWWWWWWWwwTTTTTTCCHHHHHHHHHHHHCCTTKKKwwWWWWWWWWWWWwwSS..........CC.SwWWW","WWWWwwSS......SSSwwwWWWWWWWWWWWWWwTTTTTCCHHHRRQQQQHHHHHCCKKKKKwwWWWWWWWWWWwwS.......RRRCCCCSwWWW","WWwwwSS........SSSwwwWWWWWWWWWWWWwTTTTTCHHHRRRRQQQQHHHHHCKKKKSwwWWWWWWWWWwwSS.......RRRRHHCCwWWW","WWwwSS...........SSSwwWWWWWWWWWWwwwSTTTCHHHRRRRUUUQQHHHHCRRKKSSwwWBBBBBBBBSS........RRRRHHHCwwWW","WwwSS.CC...........SSwwWWWWWWWWWwwS..TCRRHHQRRRUUUUQQHHRRRRKKSSBBBBBBBBBBBS..........CRRHHHCwwWW","WwwSSCCCCC..........SSwwWWWWWWBBBSS..RRRRHHQQUUUUUUQQHHRRRR..SSBBBBBBBBBBBS...........CHHHCCSwWW","WWwSCCHHHC...........SBBBBBBBBBBBSS..RRRRHHQQUUUUUUQQHHRRRR..SSBBBWWWWWWwwSS..........CCCCCSSwwW","WWwwCHHHRRC..........SBBBBBBBBBBBSSKKRRRRHHQQUUUURRRQHHRRCT..SwwWWWWWWWWWwwSS...........CC.SSwwW","WWwwCHHHRRRR........SSBBBBBBBBWwwSSKKRRCHHHHQQUUURRRRHHHCTTTSwwwWWWWWWWWWWwwSSS...........SSwwWW","WWWwCCHHRRRR.......SSwwWWWWWWWWWwwSKKKKCHHHHHQQQQRRRRHHHCTTTTTwWWWWWWWWWWWWwwwSSS........SSwwwWW","WWWwSCCCCRRR.......SwwWWWWWWWWWWwwKKKKKCCHHHHHQQQQRRHHHCCTTTTTwWWWWWWWWWWWWWwwwSSS......SSwwWWWW","WWWwS.CC..........SSwwWWWWWWWWWWWwwKKKTTCCHHHHHHHHHHHHCCTTTTTTwwWWWWWWWWWWWWWWwBBSSS...SSwwWWWWW","WWwwSS............SSwWWWWWWWWWWWWwwTTTTTTCCHHHHHHHHHHCC..TTT.SwwWWWWWWWWWWWWWWWBBBSSTTSSwwwWWWWW","WWWwSS...........SSwwWWWWWWWWWWWWWwwTTTTTTCCRRRRHHHHCC......SSwwWWWWWWWWWWWWWWWBBBwwTTTwwwWWWWWW","WWWwwSS......SSSSSSwwWWWWWWWWWWWWWWwwTTTTTTCRRRRCCCCC......TSSwwWWWWWWWWWWWWWWBBBBWwwwwwwWWWWWWW","WWWwwSSS...SSSwwwwwwWWWWWWWWWWWWWWWwwwTTTKKKRRRRCC.....SSSSSSwwWWWWWWWWWWWWWWWBBBWWWWwwWWWWWWWWW","WWWWwwwSSSSSBBwwwwwWWWWWWWWWWWWWWWWWwwwTTKKKRRRRKK..TTTTSSwwwwWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWW","WWWWWwwwwwwBBBWWWWWWWWWWWWWWWWWWWWWWWWwwTKKK....K...TTTTwwwwWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWW","WWWWWWWwwwwBBBWWWWWWWWWWWWWWWWWWWWWWWWWwwSSSSSSSSSSSTTTwwWWWWWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWwwwSSSSSSSSSSwwwwWWWWWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWwwBBBBwwwwwwwwWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBwwwwWWWWWWWWWWWWWWWWWWWWWWwWWBBBBWWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWwwwwwBBBWWWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWwwwSSBBBBWWWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWwwwTSSSSSBwwWWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWwwwwSS...SSSwwwwWWWWWWWWWWWWWWW","WWWWWWwwwwwBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWwwwTSS......SSSTwwwWWWWWWWWWWWWW","WWWWWwwwwwwBBBwwwWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWwwwTTSS........TTTTwwWWWWWWWWWWWWW","WWWWwwKKKSSSSSSwwwWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWwwwTTS...........TTTTwWWWWWWWWWWWWW","WWWwwKKKK...SSSSTwwWWWWWWWWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWWwwTT..............TTTwWWWWWWWWWWWWW","WWWwwKKKKK....TTTTwwwWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWwwTT................TTwWWWWWWWWWWWWW","WWWwKKKKK....TTTTTTwwwwWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWwwSS.................SwwWWWWWWWWWWWWW","WWWwTK..TTT..TTTTTTTSwwwWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWwwS.................SSwwWWWWWWWWWWWWW","WWWwT...T........TTTSSSwwWWWWWWWWWWWWwwwwBBBWWWWWWWWWWWWWWWwSS............RR...SSwWWWWWWWWWWWWWW","WWwwS.............T..SSSwwWWWWWWWWWwwwwSBBBBwwWWWWWWWWWWWWWwwS...........RRRR..SwwWWWWWWWWWWWWWW","WWwwS..................SwwWWWWWWWWwwwSSSSSSwwwwwWWWWWWWWWWWwwSS..........RRRRCCSSwWWWWWWWWWWWWWW","WwwwS.................KKKwwWWWWWWwwwSS....SSSSwwWWWWWWWWWWWBBBSS.........CRRRHCSTwWWWWWWWWWWWWWW","WwwTS................KKKKwwWWWWWwwSSS........SSwwWWWWWWWBBBBBBBSS........CRHHHCCTwwWWWWWWWWWWWWW","wwST.................KKKKwwWWWWWwwSS..........SwwWWWBBBBBBBBBBBwSS.......CHHHHCCTwwWWWWWWWWWWWWW","wSS..................KKSSwwWWWWwwSS...........SwwBBBBBBBBBBBWWWwwSS......CHHHHCTTwWWWWWWWWWWWWWW","SS....................KSSwwWWWWwwS............SBBBBBBBBBWWWWWWWwwSS......CCCCCCKwwWWWWWWWWWWWWWW","SS......................SBBBBBBwSS............SBBBBBBWWWWWWWWWWWwwSS.......CCTKKwwWWWWWWWWWWWWWW","SS............RRR.......SSBBBBBBS.............SBBBWWWWWWWWWWWWWWwwwSTTTSSS...TKwwWWWWWWWWWWWWWWW","SS............RRR........SBBBBBS..............SSwwWWWWWWWWWWWWWWWwwwwwwwSSSSSSwwWWWWWWWWWWWWWWWW","wSS.........CCRRRC.......SwwwwSS........RRR....SSwwWWWWWWWWWWWWWWWwwwwwwwwwwwwwwWWWWWWWWWWWWWWWW","wSS........CCHRRRC.......SwwwwS........CRRR.....SwwWWWWWWWWWWWWWWWWWWWWWWwwwwwWWWWWWWWWWWWWWWWWW","wwSS.......CHHHHHCC......SwwwwS......CCRRRR.....SSwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","wwST.......CHHHHHHC.....STwwwwSS.....CHRRRC.....SwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WwwS.......CHHHHHCC...STSwwwWwwSSSS.CCHHHHCC...SSwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WwwTT......CCHHHHCSSTSSwwwwWWWwwwSSSCCHHHHCC..SSwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WWwwTS......CCCCCCwwwwwwwWWWWWWWwwwSSCCHHCC.SSSwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WWwwTSS.....TCCCwwwwwWWWWWWWWWWWWwwwSSCCCCSSSSwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WWWwwwSSSSSSSSTwwwWWWWWWWWWWWWWWWWwwwwTwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WWWWwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"],"res":[["farm",15,88],["farm",79,6],["farm",9,88],["farm",85,6],["farm",18,85],["farm",76,9],["farm",13,76],["farm",81,18],["gold",6,77],["gold",88,17],["oil",17,80],["oil",77,14],["farm",32,85],["farm",62,9],["farm",37,81],["farm",57,13],["farm",42,79],["farm",52,15],["gold",44,82],["gold",50,12],["oil",44,85],["oil",50,9],["farm",17,50],["farm",77,44],["farm",6,49],["farm",88,45],["farm",11,43],["farm",83,51],["gold",8,45],["gold",86,49],["oil",14,45],["oil",80,49],["farm",28,18],["farm",66,76],["farm",28,21],["farm",66,73],["farm",19,14],["farm",75,80],["gold",19,24],["gold",75,70],["oil",24,13],["oil",70,81],["gold",41,43],["gold",53,51],["oil",41,50],["oil",53,44]],"hqs":[[11,82],[81,11],[38,85],[54,8],[10,49],[82,44],[22,19],[70,74]]};
 let BASES = [];
-const BLOCK_T = new Set([2, 4, 5, 6, 9]);
+const BLOCK_T = new Set([2, 4, 5, 6, 9, 11]);
+const lvlOf = t => (t === 10 || t === 11) ? 2 : (t === 1 || t === 2) ? 1 : 0;
+function lvlAt(px, py) { const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE); return inb(tx, ty) ? lvlOf(ttype[idx(tx, ty)]) : 0; }
 function loadMap() {
   grid = new Uint8Array(MW * MH); ttype = new Uint8Array(MW * MH);
-  const code = { '.': 0, 'H': 1, 'C': 2, 'R': 3, 'T': 4, 'K': 5, 'W': 6, 'S': 7, 'B': 8, 'w': 9 };
+  const code = { '.': 0, 'H': 1, 'C': 2, 'R': 3, 'T': 4, 'K': 5, 'W': 6, 'S': 7, 'B': 8, 'w': 9, 'U': 10, 'Q': 11 };
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const t = code[MAP.rows[y][x]]; ttype[idx(x, y)] = t; if (BLOCK_T.has(t)) grid[idx(x, y)] = T_BLOCK; }
   BASES = MAP.hqs.map(([x, y]) => ({ x: x + 2, y: y + 1.5 }));
 }
@@ -667,7 +670,7 @@ function updateUnit(u, dt) {
   if (u.target) {
     u.engaged = true;
     const canMove = o.type !== 'hold' && !u.sieged;
-    const r = effRange(u);
+    const r = effRange(u) + (!isAir(u) && !isAir(u.target) && lvlAt(u.x, u.y) > lvlAt(u.target.x, u.target.y) ? TILE : 0);
     const d = edgeDist(u, u.target);
     const minr = u.sieged ? T.siege.minr * TILE : (T.minr || 0) * TILE;
     if (d <= r && d >= minr) {
@@ -751,6 +754,7 @@ function damage(t, dmg, src) {
   const armor = t.isUnit ? UT[t.type].armor : BT[t.type].armor;
   if (src && src.isUnit && UT[src.type].vsMech && (t.isBld || UT[t.type].mech)) dmg *= UT[src.type].vsMech;
   if (src && src.isUnit && UT[src.type].vsBio && t.isUnit && UT[t.type].bio) dmg *= UT[src.type].vsBio;
+  if (src && src.isUnit && !isAir(src) && !isAir(t) && lvlAt(t.x, t.y) > lvlAt(src.x, src.y)) dmg *= 0.75;
   const d = Math.max(0.5, dmg - armor);
   t.hp -= d; t.flash = 0.1;
   if (d >= 1) addEffect({ k: 'num', x: t.x + (Math.random() - .5) * 10, y: t.y, n: Math.round(d), life: 0.8, max: 0.8, ta: isAir(t) ? 1 : 0, tm: t.team, top: t.isBld ? 1 : 0 });
@@ -1058,7 +1062,7 @@ function stampSight(cx, cy, r) {
   for (const [dx, dy] of sightOffsets(r)) { const x = tx + dx, y = ty + dy; if (inb(x, y)) { vis[idx(x, y)] = 1; explored[idx(x, y)] = 1; } }
 }
 function updateFog() {
-  vis.fill(0);
+  vis.fill(window.__nofog ? 1 : 0); if (window.__nofog) explored.fill(1);
   for (const u of units) if (u.team === ME) stampSight(u.x, u.y, UT[u.type].sight * (u.sieged ? 1.1 : 1));
   for (const b of blds) if (b.team === ME) stampSight(b.x, b.y, b.done ? BT[b.type].sight : 4);
   for (const b of blds) if (b.team !== ME && visibleTo0(b)) b.seen = true;
@@ -1912,44 +1916,53 @@ sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
 scene.add(sun); scene.add(sun.target);
 
 // ---------- 지형 ----------
-const LEVEL = 1.0;
+const LEVEL = 1.3;
 let cornerH; // 타일마다 [h00,h10,h01,h11]
-function tileLevel(x, y) { const t = ttype[idx(x, y)]; return t === 1 || t === 2 ? LEVEL : t === 6 ? -0.62 : t === 9 ? -0.36 : t === 8 ? 0.06 : 0; }
+function tileLevel(x, y) { const t = ttype[idx(x, y)]; return (t === 10 || t === 11) ? LEVEL * 2 : t === 1 || t === 2 ? LEVEL : t === 6 ? -0.62 : t === 9 ? -0.36 : t === 8 ? 0.06 : 0; }
 function computeHeights() {
-  // 경사로: 낮은 땅/높은 땅까지 거리 비율
-  const rampV = new Float32Array(N).fill(-1);
-  const bfs = (srcType) => {
-    const d = new Int32Array(N).fill(1e9); const q = [];
-    for (let i = 0; i < N; i++) if (ttype[i] === srcType) { d[i] = 0; q.push(i); }
-    for (let h = 0; h < q.length; h++) {
-      const i = q[h], x = i % MW, y = (i / MW) | 0;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = x + dx, ny = y + dy; if (!inb(nx, ny)) continue; const j = idx(nx, ny);
-        if (ttype[j] === 3 && d[j] > d[i] + 1) { d[j] = d[i] + 1; q.push(j); }
-      }
-    }
-    return d;
+  // 경사로 높이: 주변을 평균내며 반복 (위층과 아래층 사이가 고르게 기울어짐)
+  const GROUND = new Set([0, 1, 3, 4, 5, 7, 10]);
+  const base = new Float32Array(N);
+  for (let i = 0; i < N; i++) base[i] = ttype[i] === 3 ? LEVEL * 0.5 : tileLevel(i % MW, (i / MW) | 0);
+  const ramps = []; for (let i = 0; i < N; i++) if (ttype[i] === 3) ramps.push(i);
+  for (let it = 0; it < 80; it++) for (const i of ramps) {
+    const x = i % MW, y = (i / MW) | 0; let sum = 0, n = 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (!inb(nx, ny)) continue; const j = idx(nx, ny); if (GROUND.has(ttype[j]) && ttype[j] !== 4 && ttype[j] !== 5) { sum += base[j]; n++; } }
+    if (n) base[i] = sum / n;
+  }
+  // 땅의 굴곡 (꼭짓점마다 같은 값 → 이어짐)
+  const bump = (cx, cy) => (vnoise(cx / 5.5, cy / 5.5, 7) - 0.5) * 0.34 + (vnoise(cx / 2.3, cy / 2.3, 8) - 0.5) * 0.1;
+  const corner = (cx, cy) => {
+    let sum = 0, n = 0, ramp = false;
+    for (const [ox, oy] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const x = cx + ox, y = cy + oy; if (!inb(x, y)) continue; const t = ttype[idx(x, y)]; if (GROUND.has(t)) { sum += base[idx(x, y)]; n++; if (t === 3) ramp = true; } }
+    return n ? sum / n + bump(cx, cy) * (ramp ? 0.3 : 1) : 0;
   };
-  const dLow = bfs(0), dHigh = bfs(1);
-  for (let i = 0; i < N; i++) if (ttype[i] === 3) { const a = dLow[i], b = dHigh[i]; rampV[i] = a >= 1e9 ? 1 : b >= 1e9 ? 0 : a / (a + b); }
-  const val = (x, y) => { if (!inb(x, y)) return null; const i = idx(x, y), t = ttype[i]; return t === 3 ? rampV[i] * LEVEL : t === 1 ? LEVEL : (t === 0 || t === 7) ? 0 : null; };
+  const cache = new Float32Array((MW + 1) * (MH + 1));
+  for (let y = 0; y <= MH; y++) for (let x = 0; x <= MW; x++) cache[y * (MW + 1) + x] = corner(x, y);
+  const C = (x, y) => cache[y * (MW + 1) + x];
   cornerH = new Array(N);
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-    const i = idx(x, y);
-    if (ttype[i] !== 3) { const h = tileLevel(x, y); cornerH[i] = [h, h, h, h]; continue; }
-    const corner = (cx, cy) => { let s = 0, n = 0; for (const [ox, oy] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const v = val(cx + ox, cy + oy); if (v !== null) { s += v; n++; } } return n ? s / n : rampV[i]; };
-    cornerH[i] = [corner(x, y), corner(x + 1, y), corner(x, y + 1), corner(x + 1, y + 1)];
+    const i = idx(x, y), t = ttype[i];
+    if (!GROUND.has(t)) { const h = tileLevel(x, y); cornerH[i] = [h, h, h, h]; continue; }
+    // 다른 층과 섞인 꼭짓점은 자기 층 높이로 되돌림 (절벽 위·아래가 섞이지 않게)
+    const own = t === 3 ? null : tileLevel(x, y);
+    const fix = (v, cx, cy) => own === null ? v : (Math.abs(v - own - bump(cx, cy)) > 0.45 ? own + bump(cx, cy) : v);
+    cornerH[i] = [fix(C(x, y), x, y), fix(C(x + 1, y), x + 1, y), fix(C(x, y + 1), x, y + 1), fix(C(x + 1, y + 1), x + 1, y + 1)];
   }
 }
+function footY(tx, ty, w, h) { let m = -9; for (const [x, y] of [[tx, ty], [tx + w, ty], [tx, ty + h], [tx + w, ty + h], [tx + w / 2, ty + h / 2]]) m = Math.max(m, heightAt(Math.min(x, MW - .01), Math.min(y, MH - .01))); return m; }
+function groundY(e) { if (e._gy === undefined || e._gyk !== e.tx + ',' + e.ty) { e._gy = footY(e.tx, e.ty, e.w, e.h); e._gyk = e.tx + ',' + e.ty; } return e._gy; }
 function heightAt(wx, wz) { // 월드 단위
   const x = clamp(Math.floor(wx), 0, MW - 1), y = clamp(Math.floor(wz), 0, MH - 1);
   const c = cornerH[idx(x, y)]; const fx = wx - x, fy = wz - y;
   return (c[0] * (1 - fx) + c[1] * fx) * (1 - fy) + (c[2] * (1 - fx) + c[3] * fx) * fy;
 }
 const COLS = {
-  grass: ['#67a845', '#6eaf4a', '#62a042'], high: ['#8faa58', '#8aa555', '#94ae5c'], dirt: ['#9c8a5f', '#a39066'],
+  grass: ['#67a845', '#6eaf4a', '#62a042'],
+  high: ['#8faa58', '#8aa555', '#94ae5c'], high2: ['#a8ad6c', '#9fa566', '#b0b474'],
+  dirt: ['#9c8a5f', '#a39066'],
   sand: ['#e3d293', '#dccb8a', '#e8d89c'], deep: '#1c4a72', shallow: '#4f9fb0', bridge: '#8e9196',
-  cliffTop: '#837b6e', wall: '#6b6359', ramp: '#b49a6c', water: '#3b84c6', bank: '#7a6a50', forestFloor: '#3d6a33', rockFloor: '#5c9a46'
+  cliffTop: '#837b6e', wall: '#6b6359', ramp: '#a39268', water: '#3b84c6', bank: '#7a6a50', forestFloor: '#3d6a33', rockFloor: '#5c9a46'
 };
 let terrainMesh, minimapBase, waterMesh;
 function vnoise(x, y, s) { const h = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7 + s * 17.3) * 43758.5453; return v - Math.floor(v); }; const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi; const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf); return h(xi, yi) * (1 - u) * (1 - v) + h(xi + 1, yi) * u * (1 - v) + h(xi, yi + 1) * (1 - u) * v + h(xi + 1, yi + 1) * u * v; }
@@ -1964,6 +1977,7 @@ function tileColor(x, y) {
   if (t === 0) return dirt ? pick(COLS.dirt) : pick(COLS.grass);
   if (t === 1) return dirt ? pick(COLS.dirt) : pick(COLS.high);
   if (t === 2) return COLS.cliffTop; if (t === 3) return COLS.ramp; if (t === 4) return dirt ? pick(COLS.dirt) : (sandNear(x, y) ? pick(COLS.sand) : COLS.forestFloor); if (t === 5) return pick(COLS.grass); if (t === 6) return COLS.deep;
+  if (t === 10) return dirt ? pick(COLS.dirt) : pick(COLS.high2); if (t === 11) return '#8a8172';
   if (t === 7) return pick(COLS.sand); if (t === 8) return ((x + y) % 2 ? '#8e9196' : '#878a8f'); if (t === 9) return COLS.shallow;
 }
 function buildTerrain() {
@@ -2020,7 +2034,7 @@ function buildTerrain() {
     const t = ttype[idx(x, y)];
     if (t === 4) { trees.push([x + .5 + (rnd() - .5) * .4, y + .5 + (rnd() - .5) * .4, .8 + rnd() * .4, rnd()]); if (rnd() < .3) trees.push([x + .2 + rnd() * .6, y + .2 + rnd() * .6, .6 + rnd() * .25, rnd()]); }
     if (t === 5) { rocks.push([x + .5 + (rnd() - .5) * .3, y + .5 + (rnd() - .5) * .3, .45 + rnd() * .25, rnd() * 6, 0]); if (rnd() < .5) rocks.push([x + .2 + rnd() * .6, y + .2 + rnd() * .6, .25 + rnd() * .15, rnd() * 6, 0]); }
-    if (t === 2 && rnd() < .55) cliffs.push([x + .2 + rnd() * .6, y + .2 + rnd() * .6, .22 + rnd() * .2, rnd() * 6, LEVEL]);
+    if ((t === 2 || t === 11) && rnd() < .55) cliffs.push([x + .2 + rnd() * .6, y + .2 + rnd() * .6, .22 + rnd() * .2, rnd() * 6, tileLevel(x, y)]);
   }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
   // 야자수: 기울어진 줄기 + 늘어진 잎 6장
@@ -2057,7 +2071,7 @@ function buildTerrain() {
   const mg = minimapBase.getContext('2d');
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const t = ttype[idx(x, y)];
-    mg.fillStyle = t === 4 ? '#2c6e33' : t === 5 ? '#7c7f86' : t === 2 ? '#5d564c' : t === 6 ? '#1a4d78' : t === 9 ? '#3d8fb0' : tileColor(x, y);
+    mg.fillStyle = t === 4 ? '#2c6e33' : t === 5 ? '#7c7f86' : (t === 2 || t === 11) ? '#5d564c' : t === 6 ? '#1a4d78' : t === 9 ? '#3d8fb0' : tileColor(x, y);
     mg.fillRect(x * 2, y * 2, 2, 2);
   }
 }
@@ -2189,7 +2203,7 @@ function syncScene(dt) {
     let v = views.get(b.id) || makeView(b); seen.add(b.id);
     const show = b.team === ME || b.seen; v.obj.visible = show; if (!show) continue;
     const x = b.x / TILE, z = b.y / TILE;
-    v.obj.position.set(x, tileLevel(b.tx, b.ty), z);
+    v.obj.position.set(x, groundY(b), z);
     v.obj.scale.set(1, b.done ? 1 : .12 + .88 * b.progress, 1);
     if (v.head && b.type === 'turret') v.head.rotation.y = -(b.angle ?? (b.team ? 2.4 : -0.8));
     if (v.beam && b.done) v.beam.rotation.y = Math.sin(t * 1.6 + b.id) * 0.22, v.beam.rotation.x = 0;
@@ -2199,7 +2213,7 @@ function syncScene(dt) {
     let v = views.get(r.id) || makeView(r); seen.add(r.id);
     const show = explored[idx(r.tx, r.ty)] && !r.ref; v.obj.visible = !!show; if (!show) continue;
     const x = r.x / TILE, z = r.y / TILE;
-    v.obj.position.set(x, tileLevel(r.tx, r.ty), z);
+    v.obj.position.set(x, groundY(r), z);
   }
   for (const [id, v] of views) if (!seen.has(id)) { scene.remove(v.obj); views.delete(id); }
 
@@ -2210,14 +2224,14 @@ function syncScene(dt) {
     const ring = pool('ring', () => new THREE.Mesh(G_RING, M_SEL[0]));
     ring.material = M_SEL[e.isRes ? 2 : (e.team === ME ? 0 : 1)];
     if (e.isUnit) { const r = UT[e.type].r / TILE * 1.4 + .1; ring.scale.set(r, 1, r); ring.position.set(e.x / TILE, H3(e.x, e.y) + .03, e.y / TILE); }
-    else { ring.scale.set(e.w * .62, 1, e.h * .62); ring.position.set(e.x / TILE, (e.isBld ? tileLevel(e.tx, e.ty) : tileLevel(e.tx, e.ty)) + .04, e.y / TILE); }
+    else { ring.scale.set(e.w * .62, 1, e.h * .62); ring.position.set(e.x / TILE, groundY(e) + .04, e.y / TILE); }
   }
   // 집결지
   const rb = selection.find(b => b.isBld && b.team === ME && b.rally);
   rallyLine.visible = !!rb;
   if (rb) {
     const a = rallyLine.geometry.attributes.position;
-    a.setXYZ(0, rb.x / TILE, tileLevel(rb.tx, rb.ty) + .3, rb.y / TILE); a.setXYZ(1, rb.rally.x / TILE, H3(rb.rally.x, rb.rally.y) + .1, rb.rally.y / TILE); a.needsUpdate = true; rallyLine.computeLineDistances();
+    a.setXYZ(0, rb.x / TILE, groundY(rb) + .3, rb.y / TILE); a.setXYZ(1, rb.rally.x / TILE, H3(rb.rally.x, rb.rally.y) + .1, rb.rally.y / TILE); a.needsUpdate = true; rallyLine.computeLineDistances();
     const f = pool('flag', () => new THREE.Mesh(G_CUBE, M_SEL[2])); f.scale.set(.05, .5, .05); f.position.set(rb.rally.x / TILE, H3(rb.rally.x, rb.rally.y) + .25, rb.rally.y / TILE);
     const f2 = pool('flag', () => new THREE.Mesh(G_CUBE, M_SEL[2])); f2.scale.set(.25, .15, .03); f2.position.set(rb.rally.x / TILE + .13, H3(rb.rally.x, rb.rally.y) + .43, rb.rally.y / TILE);
   }
@@ -2230,7 +2244,7 @@ function syncScene(dt) {
       const m = pool('tile', () => new THREE.Mesh(G_TILE, M_OK)); m.material = ok ? M_OK : M_BAD;
       m.position.set(x + .5, (inb(x, y) ? tileLevel(x, y) : 0) + .03, y + .5);
     }
-    const g = ghostFor(placing.type); g.visible = true; g.position.set(tx + T.w / 2, inb(tx, ty) ? tileLevel(tx, ty) : 0, ty + T.h / 2);
+    const g = ghostFor(placing.type); g.visible = true; g.position.set(tx + T.w / 2, inb(tx, ty) ? footY(tx, ty, T.w, T.h) : 0, ty + T.h / 2);
   }
   // 이펙트
   let seg = 0; const tp = tracerGeo.attributes.position.array, tc = tracerGeo.attributes.color.array; const cc = new THREE.Color();
@@ -2276,7 +2290,7 @@ function syncScene(dt) {
   tracerGeo.setDrawRange(0, seg * 2); tracerGeo.attributes.position.needsUpdate = true; tracerGeo.attributes.color.needsUpdate = true;
   poolsEnd();
   // 불타는 건물 연기
-  for (const b of blds) if (b.done && b.hp < b.maxhp * .45 && (b.team === ME || visibleTo0(b)) && Math.random() < dt * (b.hp < b.maxhp * .25 ? 6 : 3)) addEffect({ k: 'bsmoke', x: b.x + (Math.random() - .5) * b.w * 18, y: b.y + (Math.random() - .5) * b.h * 18, h0: tileLevel(b.tx, b.ty) + 1, life: 1.4, max: 1.4 });
+  for (const b of blds) if (b.done && b.hp < b.maxhp * .45 && (b.team === ME || visibleTo0(b)) && Math.random() < dt * (b.hp < b.maxhp * .25 ? 6 : 3)) addEffect({ k: 'bsmoke', x: b.x + (Math.random() - .5) * b.w * 18, y: b.y + (Math.random() - .5) * b.h * 18, h0: groundY(b) + 1, life: 1.4, max: 1.4 });
 }
 
 // ---------- 카메라 ----------
@@ -2307,7 +2321,7 @@ function pickScreen(sx, sy) {
   for (const u of units) { if (u.hidden || !visibleTo0(u)) continue; const p = w2s(u.x / TILE, H3(u.x, u.y) + .3, u.y / TILE); const d = Math.hypot(p.x - sx, p.y - sy); if (d < bd) { bd = d; best = u; } }
   return best;
 }
-function screenPos(e) { return w2s(e.x / TILE, (e.isUnit ? H3(e.x, e.y) + (isAir(e) ? AIR_H : 0) : tileLevel(e.tx, e.ty)) + .3, e.y / TILE); }
+function screenPos(e) { return w2s(e.x / TILE, (e.isUnit ? H3(e.x, e.y) + (isAir(e) ? AIR_H : 0) : groundY(e)) + .3, e.y / TILE); }
 
 // ---------- 아이콘 (3D 모델을 작게 찍어 도트 아이콘으로) ----------
 const ICON = [{}, {}];
@@ -2358,7 +2372,7 @@ function render() {
   for (const b of blds) {
     if (b.team !== ME && !b.seen) continue;
     const top = BLD_TOP[b.type] * (b.done ? 1 : .12 + .88 * b.progress);
-    const p = w2s(b.x / TILE, tileLevel(b.tx, b.ty) + top, b.y / TILE);
+    const p = w2s(b.x / TILE, groundY(b) + top, b.y / TILE);
     if (selection.includes(b) || b.hp < b.maxhp) hpBar(p.x, p.y - 10, b.w * unitPx * .7, b.hp / b.maxhp, b.team);
     if (!b.done) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(p.x - 25, p.y - 2, 50, 8); ctx.fillStyle = '#e8c45a'; ctx.fillRect(p.x - 24, p.y - 1, 48 * b.progress, 6); }
     if (b.team === ME && b.queue.length && b.done) { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(p.x - 20, p.y - 2, 40, 5); ctx.fillStyle = '#7fd0ff'; ctx.fillRect(p.x - 19, p.y - 1, 38 * b.queue[0].t / UT[b.queue[0].unit].time, 3); }
@@ -2522,6 +2536,7 @@ function drawInfo(ip) {
       const dm = e.sieged ? T.siege.dmg : T.dmg;
       ctx.fillText(T.heal ? `치료 ${T.heal}/초  ·  방어력 ${T.armor}` : `공격력 ${dm}  ·  방어력 ${T.armor}  ·  사거리 ${e.sieged ? T.siege.range : T.range}`, x, ip.y + 86);
       ctx.fillText(`처치 ${e.kills}` + (e.carry ? `  ·  운반 중: ${e.carryType === 'gas' ? '석유' : '광석'} ${e.carry}` : '') + (stimmed(e) ? '  ·  강화제!' : ''), x, ip.y + 110);
+      const hi = lvlAt(e.x, e.y); if (hi && !isAir(e)) { ctx.fillStyle = '#ffd27a'; ctx.fillText(hi === 2 ? '▲▲ 정상 (사거리 +1)' : '▲ 언덕 (사거리 +1)', x + 200, ip.y + 134); }
       const st = { idle: '대기', move: '이동 중', amove: '공격 이동 중', attack: '공격 중', gather: '자원 채취 중', build: '건설 중', hold: '위치 사수' }[e.order.type];
       ctx.fillStyle = '#7f93b5'; ctx.fillText(e.target && e.order.type !== 'gather' ? '교전 중' : st, x, ip.y + 134);
     } else {
