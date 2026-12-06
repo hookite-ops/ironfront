@@ -59,8 +59,8 @@ button{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webk
 <div id="menu" class="ov">
   <div class="box">
     <h1 class="ttl">강철 전선</h1>
-    <div class="sub">IRON FRONT · ISLAND WARFARE</div>
-    <div style="color:#b9cbea;font-size:15px">공병으로 자원을 캐고, 기지를 세우고, 다리를 건너 적의 섬을 점령하라.</div>
+    <div class="sub">IRON FRONT · MINI EMPIRES</div>
+    <div style="color:#b9cbea;font-size:15px">공병으로 자원을 캐고, 기지를 세우고, 밭과 광산으로 골드를 벌고, 군대로 적 코어를 부숴라.</div>
     <div id="loading">모델 불러오는 중…</div>
     <div class="lbl">AI와 대전</div>
     <div class="btns" style="margin-top:6px">
@@ -85,8 +85,8 @@ button{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webk
       <div><b>휠</b> 확대 / 축소</div>
       <div><b>더블클릭</b> 같은 유닛 전체 선택</div>
       <div><b>Space</b> 마지막 경보 위치</div>
-      <div><b>T</b> 전투 강화제 (연구 후)</div>
-      <div><b>O</b> 자주포 포격 모드</div>
+      <div><b>우클릭(공병)</b> 다친 건물 수리</div>
+      <div><b>Shift+클릭</b> 성벽 이어 짓기</div>
     </div>
     <div id="touchHelp"><b>탭</b> 유닛 선택 · 선택한 채로 땅/적/광석을 탭하면 이동·공격·채취<br><b>한 손가락 끌기</b> 화면 이동 · <b>두 손가락</b> 확대/축소<br><b>꾹 눌렀다 끌기</b> 범위 선택 · <b>두 번 탭</b> 같은 유닛 전체 선택<br><b>왼쪽 위 버튼</b> 병력 전체 · 일꾼 · 선택 해제</div>
   </div>
@@ -163,29 +163,40 @@ function tmsg(team, text, col) {
 
 // ================== 데이터 ==================
 const UT = {
-  worker: { name: '공병', hp: 45, armor: 0, dmg: 5, range: 0.4, cd: 1.1, speed: 2.7, sight: 7, cost: [50, 0], time: 11, supply: 1, r: 7, key: 'W', from: 'hq', desc: '자원 채취와 건설' },
-  rifle: { name: '소총병', hp: 45, armor: 0, dmg: 6, range: 5, cd: 0.62, speed: 2.4, sight: 8, cost: [50, 0], time: 15, supply: 1, r: 7, key: 'M', from: 'barracks', bio: true, stim: true, canAir: true, desc: '기본 보병 · 헬기도 공격' },
-  flame: { name: '로켓병', hp: 60, armor: 0, dmg: 16, range: 4.5, cd: 1.6, speed: 2.3, sight: 8, cost: [75, 25], time: 19, supply: 1, r: 8, splash: 0.6, vsMech: 1.7, key: 'F', from: 'barracks', req: 'academy', bio: true, stim: true, canAir: true, desc: '차량·헬기·건물에 큰 피해' },
-  medic: { name: '위생병', hp: 60, armor: 1, dmg: 0, heal: 7, range: 1.8, cd: 1, speed: 2.4, sight: 9, cost: [50, 25], time: 19, supply: 1, r: 7, key: 'E', from: 'barracks', req: 'academy', bio: true, desc: '주변 보병 치료' },
-  bike: { name: '전술 차량', hp: 100, armor: 1, dmg: 7, range: 5.5, cd: 0.45, speed: 4.4, sight: 9, cost: [75, 0], time: 19, supply: 2, r: 10, mech: true, canAir: true, key: 'V', from: 'factory', desc: '빠른 기관총 차량 · 헬기도 공격' },
-  tank: { name: '자주포', hp: 150, armor: 1, dmg: 15, range: 7, cd: 1.0, speed: 2.2, sight: 10, cost: [150, 100], time: 32, supply: 3, r: 12, mech: true, key: 'T', from: 'factory', desc: 'O: 포격 모드 (사거리 12, 범위 피해)',
-    siege: { dmg: 40, range: 12, minr: 2.2, cd: 2.6, splash: 1.25 } },
-  heli: { name: '공격 헬기', hp: 130, armor: 1, dmg: 9, range: 5, cd: 0.5, speed: 4.0, sight: 10, cost: [125, 75], time: 26, supply: 2, r: 13, mech: true, air: true, canAir: true, key: 'H', from: 'helipad', desc: '바다 위를 날아다님' },
+  worker: { name: '공병', hp: 50, armor: 0, dmg: 4, range: 0.4, cd: 1.1, speed: 2.8, sight: 7, cost: [150, 0], time: 9, supply: 1, r: 7, key: 'W', desc: '건물 건설·수리 (여럿이 지으면 빨라짐)' },
+  scout: { name: '정찰병', hp: 40, armor: 0, dmg: 4, range: 4, cd: 0.5, speed: 4.2, sight: 11, cost: [100, 0], time: 8, supply: 1, r: 7, key: 'Q', bio: true, canAir: true, desc: '빠르고 시야가 넓음' },
+  rifle: { name: '소총병', hp: 55, armor: 0, dmg: 7, range: 5, cd: 0.6, speed: 2.5, sight: 8, cost: [150, 0], time: 10, supply: 1, r: 7, key: 'M', bio: true, canAir: true, desc: '기본 보병 · 헬기도 공격' },
+  sniper: { name: '저격수', hp: 45, armor: 0, dmg: 28, range: 9, cd: 2.2, speed: 2.3, sight: 11, cost: [250, 0], time: 14, supply: 1, r: 7, key: 'N', bio: true, canAir: true, vsBio: 1.6, desc: '긴 사거리, 보병에 큰 피해' },
+  flame: { name: '로켓병', hp: 60, armor: 0, dmg: 18, range: 5, cd: 1.6, speed: 2.3, sight: 8, cost: [250, 0], time: 13, supply: 1, r: 8, splash: 0.6, vsMech: 1.8, key: 'F', bio: true, canAir: true, desc: '차량·배·헬기·건물에 큰 피해' },
+  medic: { name: '위생병', hp: 60, armor: 1, dmg: 0, heal: 8, range: 1.8, cd: 1, speed: 2.5, sight: 9, cost: [200, 0], time: 12, supply: 1, r: 7, key: 'E', bio: true, desc: '주변 보병 치료' },
+  ltank: { name: '경전차', hp: 280, armor: 2, dmg: 16, range: 6, cd: 1.0, speed: 3.3, sight: 9, cost: [500, 0], time: 18, supply: 2, r: 11, mech: true, key: 'L', desc: '빠르고 튼튼한 기본 전차' },
+  mtruck: { name: '미사일 트럭', hp: 170, armor: 1, dmg: 45, range: 12, minr: 3, cd: 3.4, speed: 2.5, sight: 9, cost: [700, 0], time: 22, supply: 3, r: 11, mech: true, arty: true, splash: 1.3, key: 'U', desc: '아주 먼 거리 범위 포격 · 가까운 적은 못 맞힘' },
+  htank: { name: '중전차', hp: 650, armor: 4, dmg: 38, range: 6.5, cd: 1.7, speed: 2.0, sight: 9, cost: [1200, 0], time: 30, supply: 4, r: 14, mech: true, splash: 0.6, key: 'K', desc: '최강 지상 전차' },
+  sboat: { name: '쾌속정', hp: 170, armor: 1, dmg: 8, range: 5.5, cd: 0.45, speed: 5.0, sight: 10, cost: [400, 0], time: 14, supply: 2, r: 11, mech: true, naval: true, canAir: true, key: 'B', desc: '빠른 기관총 보트 · 헬기도 공격' },
+  destroyer: { name: '구축함', hp: 750, armor: 3, dmg: 42, range: 11, minr: 2, cd: 2.6, speed: 2.6, sight: 12, cost: [1300, 0], time: 32, supply: 5, r: 20, mech: true, naval: true, arty: true, splash: 1.1, key: 'D', desc: '바다에서 해안을 포격' },
+  heli: { name: '공격 헬기', hp: 150, armor: 1, dmg: 10, range: 5, cd: 0.5, speed: 4.2, sight: 10, cost: [900, 0], time: 24, supply: 3, r: 13, mech: true, air: true, canAir: true, key: 'H', desc: '바다 위를 날아다님' },
 };
 const BT = {
-  hq: { name: '지휘 본부', w: 4, h: 3, hp: 1500, armor: 1, cost: [400, 0], time: 70, supply: 10, sight: 11, key: 'C', trains: ['worker'], desc: '공병 생산 · 자원 반납' },
-  depot: { name: '보급 창고', w: 2, h: 2, hp: 400, armor: 1, cost: [100, 0], time: 22, supply: 8, sight: 6, key: 'S', desc: '보급 +8' },
-  refinery: { name: '정유 시설', w: 2, h: 2, hp: 500, armor: 1, cost: [75, 0], time: 22, sight: 6, key: 'R', desc: '유전 위에 건설' },
-  barracks: { name: '병영', w: 3, h: 3, hp: 1000, armor: 1, cost: [150, 0], time: 45, sight: 8, key: 'B', trains: ['rifle', 'flame', 'medic'], desc: '보병 생산' },
-  academy: { name: '훈련소', w: 3, h: 2, hp: 600, armor: 1, cost: [150, 0], time: 40, sight: 7, key: 'A', req: 'barracks', research: ['stim'], desc: '로켓병·위생병 해금, 전투 강화제 연구' },
-  factory: { name: '차량 공장', w: 3, h: 3, hp: 1250, armor: 1, cost: [200, 100], time: 55, sight: 8, key: 'F', req: 'barracks', trains: ['bike', 'tank'], desc: '차량 생산' },
-  turret: { name: '방어 진지', w: 2, h: 2, hp: 450, armor: 1, cost: [100, 0], time: 25, sight: 9, key: 'T', req: 'barracks', dmg: 12, range: 7, cd: 0.9, desc: '자동 공격 · 헬기도 공격' },
-  helipad: { name: '헬기장', w: 3, h: 3, hp: 900, armor: 1, cost: [150, 100], time: 45, sight: 8, key: 'P', req: 'factory', trains: ['heli'], desc: '공격 헬기 생산' },
+  hq: { name: '코어', w: 4, h: 3, hp: 3000, armor: 2, cost: [0, 0], time: 1, supply: 10, sight: 12, key: '', trains: ['worker'], income: 400, claim: 10, dmg: 9, range: 7, cd: 0.45, beam: true, desc: '파괴되면 패배 · 레이저로 스스로 방어' },
+  farm: { name: '농장', w: 2, h: 2, hp: 500, armor: 0, cost: [500, 0], time: 14, sight: 5, key: 'F', spot: 'farm', income: 350, claim: 5, desc: '밭 위에 건설 · 골드 +350/분' },
+  mine: { name: '금광', w: 2, h: 2, hp: 700, armor: 1, cost: [900, 0], time: 20, sight: 5, key: 'G', spot: 'gold', income: 700, claim: 5, desc: '금광 자리 위에 건설 · 골드 +700/분' },
+  pump: { name: '오일 펌프', w: 2, h: 2, hp: 800, armor: 1, cost: [1400, 0], time: 26, sight: 5, key: 'O', spot: 'oil', income: 1150, claim: 5, desc: '유전 위에 건설 · 골드 +1150/분' },
+  house: { name: '주택', w: 2, h: 2, hp: 450, armor: 0, cost: [300, 0], time: 12, supply: 10, sight: 5, key: 'S', claim: 4, desc: '인구 +10' },
+  barracks: { name: '훈련소', w: 3, h: 3, hp: 1000, armor: 1, cost: [600, 0], time: 20, sight: 7, key: 'B', claim: 4, trains: ['worker', 'scout', 'rifle', 'sniper', 'flame'], desc: '보병 생산' },
+  hospital: { name: '병원', w: 3, h: 2, hp: 800, armor: 1, cost: [700, 0], time: 22, sight: 7, key: 'E', claim: 4, trains: ['medic'], heal: 5, healR: 5, desc: '주변 보병 자동 치료 · 위생병 생산' },
+  factory: { name: '차량 공장', w: 3, h: 3, hp: 1300, armor: 1, cost: [1000, 0], time: 28, sight: 8, key: 'V', claim: 4, trains: ['ltank', 'mtruck', 'htank'], desc: '전차·미사일 트럭 생산' },
+  harbor: { name: '항구', w: 3, h: 3, hp: 1100, armor: 1, cost: [900, 0], time: 26, sight: 9, key: 'R', claim: 4, harbor: true, trains: ['sboat', 'destroyer'], desc: '바닷가에 건설 · 배 생산' },
+  helipad: { name: '헬기장', w: 3, h: 3, hp: 900, armor: 1, cost: [1100, 0], time: 26, sight: 8, key: 'P', claim: 4, trains: ['heli'], desc: '공격 헬기 생산' },
+  wall: { name: '성벽', w: 1, h: 1, hp: 700, armor: 3, cost: [50, 0], time: 4, sight: 2, key: 'W', claim: 0, desc: '길을 막는 벽 (Shift로 이어 짓기)' },
+  turret: { name: '방어 포탑', w: 2, h: 2, hp: 600, armor: 2, cost: [450, 0], time: 16, sight: 9, key: 'T', claim: 3, dmg: 13, range: 7.5, cd: 0.8, desc: '자동 공격 · 헬기도 공격' },
 };
-const RS = { stim: { name: '전투 강화제', cost: [100, 100], time: 55, key: 'T', desc: '보병 체력 10을 써서 10초간 공격·이동 속도 증가' } };
-const BUILD_LIST = ['hq', 'depot', 'refinery', 'barracks', 'academy', 'factory', 'turret', 'helipad'];
+const RS = {};
+const BUILD_LIST = ['farm', 'mine', 'pump', 'house', 'barracks', 'hospital', 'factory', 'harbor', 'helipad', 'wall', 'turret'];
+const RES_NAME = { farm: '밭', gold: '금광 자리', oil: '유전' };
+const SPOT_BLD = { farm: 'farm', gold: 'mine', oil: 'pump' };
 const isAir = u => u && u.isUnit && UT[u.type].air;
-const canHit = (a, t) => !isAir(t) || (a.isUnit ? !!UT[a.type].canAir : a.type === 'turret');
+const canHit = (a, t) => !isAir(t) || (a.isUnit ? !!UT[a.type].canAir : (a.type === 'turret' || a.type === 'hq'));
+const isNaval = u => u && u.isUnit && UT[u.type].naval;
 
 // ================== 맵 ==================
 const T_BLOCK = 1, B_BLOCK = 2, R_BLOCK = 4;
@@ -193,7 +204,8 @@ let grid, ttype, rng = Math.random;
 const idx = (x, y) => y * MW + x;
 const inb = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH;
 const walk = (x, y) => inb(x, y) && grid[idx(x, y)] === 0;
-const MAP = {"n":96,"rows":["WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwwwwwwwwwwWWWWWWWWWWWWWWWWWWwwwwwwwwwwwwwWWWW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwwwwwwwSwwwwWWWWWWWWWWWWWWWWwwwSSSSTSSSSwwwWWW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwwSSSSSSSSSSwwwWWWWWWWWWWWWwwwwwTTTT.....SSTwwWW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwwSSS.......SSwwwWWWWWWWwwwwwwwSTTTTT......STwwWW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwSS..........SSSwwwWWWwwwwSTSSSSTTTTT.......TTwwW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwSS............SSSSwwWwwwSSS..................TwwW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwS................SSwwwwSS....................TSww","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwTS.................SwwwwS.....................SSww","WWWWWWWWWWWWWWWWWWwwwwwWWWWWWWWWWWWWWWWWWWWWWwwS.................SwwwwS......................SSw","WWWWWWWWWWWWWWWWwwwwwwwwwwwwwwWWWWWWWWWWWWWWWwwSS...............SSwwwwS......................SSw","WWWWWWWWWWWWWWWWwwSSSSSSwwwwwwwWWWWWWWWWWWWWWWwwSS..............SBBBBBS.......................TS","WWWWWWWWWWWWWWWwwKS...SSSTTTSwwwWWWWWWWWWWWWWWBBBS.............SBBBBBBSS......................SS","WWWWWWWWWWWWWWwwKK..........SSwwWWWWWWWWWWWBBBBBBS............SSwBBBBBBS......................SS","WWWWWWWWWWWWWWwwKK...........SSwwWWWWWWWBBBBBBBBBS............SwwWWWWwwSSK....................SS","WWWWWWWWWWWWWWwTT............SSwwWWWBBBBBBBBBBBwwS...........SSwwWWWWwwSSKK..................SSw","WWWWWWWWWWWWWwwTT.............SSwBBBBBBBBBBBWWWwwS..........SSwwWWWWWwwKKKK.................SSww","WWWWWWWWWWWWWwwTS..............SSBBBBBBBWWWWWWWwwSS........SSSwwWWWWWwwKKKK................STwwW","WWWWWWWWWWWWWWwTS...............SSBBBWWWWWWWWWWWwwSSSS....SSwwwWWWWWWwwKKK.................SwwwW","WWWWWWWWWWWWWWwSS................SSwwWWWWWWWWWWWwwwwwSSSSSSwwwWWWWWWWWwwT..................SwwWW","WWWWWWWWWWWWWWwwS.................SwwWWWWWWWWWWWWWwwBBBBSwwwwWWWWWWWWWwwSSS..T.............SwwWW","WWWWWWWWWWWWWWwSS.................SSwWWWWWWWWWWWWWWWBBBwwwwWWWWWWWWWWWWwwSTSTTT........T...SwWWW","WWWWWWWWWWWWWwwSS.................SwwWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWwwwSTTTTTTT..TTT..KSwWWW","WWWWWWWWWWWWWwwS.................TSwwWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWwwwwTTTTTT....KKKKKwWWW","WWWWWWWWWWWWWwTT................TTwwWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWwwwTTTT....KKKKKwwWWW","WWWWWWWWWWWWWwTTT..............TTwwWWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWWWWWWWWwwTSSSS...KKKKwwWWW","WWWWWWWWWWWWWwTTTT...........STTwwwWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWwwwSSSSSSKKKwwWWWW","WWWWWWWWWWWWWwwTTTT........SSTTwwwWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWwwwBBBwwwwwwWWWWW","WWWWWWWWWWWWWwwwTSSS......SSTwwwWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBwwwwwWWWWWW","WWWWWWWWWWWWWWWwwwwSSS...SSwwwwWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWWwwBSSSSSTwwwWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWWWBBBBSSwwwWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWWWBBBwwwwwWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWWBBBBWWwWWWWWWWWWWWWWWWWWWWWWWwwwwBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWwwwwwwwwBBBBwwWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWWWWWwwwwSSSSSSSSSSwwwWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWWWWWwwTTTSSSSSSSSSSSwwWWWWWWWWWWWWWWWWWWWWWWWWWBBBwwwwWWWWWWW","WWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWwwwwSTTT...K....KKKSwwWWWWWWWWWWWWWWWWWWWWWWWWBBBwwwwwwWWWWW","WWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWwwwwSTSTTT..KKK...KKKSSwwwWWWWWWWWWWWWWWWWWwwwwwBBSSSSTwwwWWWW","WWWWWWWWWwwWWWWBBBWWWWWWWWWWWWWWWwwSSSSSS......K....KKKSSSwwwWWWWWWWWWWWWWWWwwwwwwSSS...SSSwwWWW","WWWWWWWwwwwwwWBBBBWWWWWWWWWWWWWWwwTTS....................SSwwWWWWWWWWWWWWWWwwSSSSSS......SSwwWWW","WWWWWWwwwTTTwwBBBWWWWWWWWWWWWWWWwwTT......................SSwwWWWWWWWWWWWWWwwSS...........SSwWWW","WWWWWwwwSSTTSSBBBWWWWWWWWWWWWWWWwwTTTTT....................TTwwWWWWWWWWWWWWwSS............SSwwWW","WWWWWwwSS...SSSBBwWWWWWWWWWWWWWWwwTTTTTT......CCCC........KKKwwWWWWWWWWWWWwwSS.............SwWWW","WWWWwwSS......SSSwwwWWWWWWWWWWWWWwTTTTTT....RRCCCCCC.....KKKKKwwWWWWWWWWWWwwS.............SSwWWW","WWwwwSS........SSSwwwWWWWWWWWWWWWwTTTTTTT..RRRRHHHHCC....KKKKSwwWWWWWWWWWwwSS.............SSwWWW","WWwwSS...........SSSwwWWWWWWWWWWwwwSTTTT...RRRHHHHHHC....KKKKSSwwWBBBBBBBBSS..............SSwwWW","WwwSS..............SSwwWWWWWWWWWwwS..TTT..CCRHHHHHHHCC....KKKSSBBBBBBBBBBBS................SwwWW","WwwSS...............SSwwWWWWWWBBBSS..TTT..CCHHHHHHHHCC..TT...SSBBBBBBBBBBBS................SSwWW","WWwSS................SBBBBBBBBBBBSS...TT..CCHHHHHHHHCC..TTT..SSBBBWWWWWWwwSS...............SSwwW","WWwwS................SBBBBBBBBBBBSSKKK....CCHHHHHHHRCC..TTT..SwwWWWWWWWWWwwSS..............SSwwW","WWwwSS..............SSBBBBBBBBWwwSSKKKK....CHHHHHHRRR...TTTTSwwwWWWWWWWWWWwwSSS...........SSwwWW","WWWwSS.............SSwwWWWWWWWWWwwSKKKK....CCHHHHRRRR..TTTTTTTwWWWWWWWWWWWWwwwSSS........SSwwwWW","WWWwSS.............SwwWWWWWWWWWWwwKKKKK.....CCCCCCRR....TTTTTTwWWWWWWWWWWWWWwwwSSS......SSwwWWWW","WWWwS.............SSwwWWWWWWWWWWWwwKKK........CCCC......TTTTTTwwWWWWWWWWWWWWWWwBBSSS...SSwwWWWWW","WWwwSS............SSwWWWWWWWWWWWWwwTT....................TTTTTwwWWWWWWWWWWWWWWWBBBSSTTSSwwwWWWWW","WWWwSS...........SSwwWWWWWWWWWWWWWwwSS......................TTwwWWWWWWWWWWWWWWWBBBwwTTTwwwWWWWWW","WWWwwSS......SSSSSSwwWWWWWWWWWWWWWWwwSS....................STTwwWWWWWWWWWWWWWWBBBBWwwwwwwWWWWWWW","WWWwwSSS...SSSwwwwwwWWWWWWWWWWWWWWWwwwSSSKKK....K......SSSSSSwwWWWWWWWWWWWWWWWBBBWWWWwwWWWWWWWWW","WWWWwwwTSSSSBBwwwwwWWWWWWWWWWWWWWWWWwwwSSKKK...KKK..TTTSTSwwwwWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWW","WWWWWwwwwwwBBBWWWWWWWWWWWWWWWWWWWWWWWWwwSKKK....K...TTTSwwwwWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWW","WWWWWWWwwwwBBBWWWWWWWWWWWWWWWWWWWWWWWWWwwSSSSSSSSSSSTTTwwWWWWWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWwwwSSSSSSSSSSwwwwWWWWWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWwwBBBBwwwwwwwwWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBwwwwWWWWWWWWWWWWWWWWWWWWWWwWWBBBBWWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWwwwwwBBBWWWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWwwwSSBBBBWWWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWwwwTSSSSSBwwWWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWwwwwSS...SSSwwwwWWWWWWWWWWWWWWW","WWWWWWwwwwwBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWwwwTSS......SSSTwwwWWWWWWWWWWWWW","WWWWWwwwwwwBBBwwwWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWwwwTTSS........TTTTwwWWWWWWWWWWWWW","WWWWwwKKKSSSSSSwwwWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWwwwTTS...........TTTTwWWWWWWWWWWWWW","WWWwwKKKK...SSSSTwwWWWWWWWWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWWwwTT..............TTTwWWWWWWWWWWWWW","WWWwwKKKKK....TTTTwwwWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWwwTT................TTwWWWWWWWWWWWWW","WWWwKKKKK....TTTTTTwwwwWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWwwST.................SwwWWWWWWWWWWWWW","WWWwSK..TTT..TTTTTTTSwwwWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWwwS.................SSwwWWWWWWWWWWWWW","WWWwS...T........TTTSTSwwWWWWWWWWWWWWwwwwBBBWWWWWWWWWWWWWWWwSS.................SSwWWWWWWWWWWWWWW","WWwwS.............T..SSSwwWWWWWWWWWwwwwSBBBBwwWWWWWWWWWWWWWwwS.................SwwWWWWWWWWWWWWWW","WWwwS..................TwwWWWWWWWWwwwSSSSSSwwwwwWWWWWWWWWWWwwSS................SSwWWWWWWWWWWWWWW","WwwwS.................KKKwwWWWWWWwwwSS....SSSSwwWWWWWWWWWWWBBBSS...............STwWWWWWWWWWWWWWW","WwwTS................KKKKwwWWWWWwwSSS........SSwwWWWWWWWBBBBBBBSS..............STwwWWWWWWWWWWWWW","wwSS.................KKKKwwWWWWWwwSS..........SwwWWWBBBBBBBBBBBwSS.............TTwwWWWWWWWWWWWWW","wSS..................KKSSwwWWWWwwSS...........SwwBBBBBBBBBBBWWWwwSS............TTwWWWWWWWWWWWWWW","SS....................KSSwwWWWWwwS............SBBBBBBBBBWWWWWWWwwSS...........KKwwWWWWWWWWWWWWWW","SS......................SBBBBBBwSS............SBBBBBBWWWWWWWWWWWwwSS..........KKwwWWWWWWWWWWWWWW","SS......................SSBBBBBBS.............SBBBWWWWWWWWWWWWWWwwwSTTTSSS...SKwwWWWWWWWWWWWWWWW","ST.......................SBBBBBS..............SSwwWWWWWWWWWWWWWWWwwwwwwwSSSSSSwwWWWWWWWWWWWWWWWW","wSS......................SwwwwSS...............SSwwWWWWWWWWWWWWWWWwwwwwwwwwwwwwwWWWWWWWWWWWWWWWW","wSS......................SwwwwS.................SwwWWWWWWWWWWWWWWWWWWWWWWwwwwwWWWWWWWWWWWWWWWWWW","wwSS.....................SwwwwS.................STwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","wwST....................SSwwwwSS................SwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WwwT..................SSSwwwWwwSSSS............SSwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WwwTT.......TTTTTSSSSTSwwwwWWWwwwSSS..........SSwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WWwwTS......TTTTTSwwwwwwwWWWWWWWwwwSS.......SSSwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WWwwTSS.....TTTTwwwwwWWWWWWWWWWWWwwwSSSSSSSSSSwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WWWwwwSSSSTSSSSwwwWWWWWWWWWWWWWWWWwwwwSwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WWWWwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"],"res":[["min",13,88],["min",82,7],["min",12,89],["min",83,6],["min",10,88],["min",85,7],["min",9,88],["min",86,7],["min",8,86],["min",87,9],["min",7,85],["min",88,10],["min",7,83],["min",88,12],["min",6,81],["min",89,14],["gas",8,76],["gas",86,18],["min",44,89],["min",51,6],["min",44,90],["min",51,5],["min",42,91],["min",53,4],["min",40,92],["min",55,3],["min",39,91],["min",56,4],["min",37,91],["min",58,4],["min",36,90],["min",59,5],["min",34,89],["min",61,6],["gas",45,83],["gas",49,11],["min",8,54],["min",87,41],["min",7,54],["min",88,41],["min",6,52],["min",89,43],["min",6,50],["min",89,45],["min",6,49],["min",89,46],["min",6,47],["min",89,48],["min",7,46],["min",88,49],["min",8,44],["min",87,51],["gas",12,42],["gas",82,52],["min",18,20],["min",77,75],["min",17,19],["min",78,76],["min",18,17],["min",77,78],["min",18,16],["min",77,79],["min",20,15],["min",75,80],["min",21,14],["min",74,81],["min",23,14],["min",72,81],["min",25,13],["min",70,82],["gas",28,15],["gas",66,79]],"hqs":[[11,82],[81,11],[38,85],[54,8],[10,49],[82,44],[22,19],[70,74]]};
+const navWalk = (x, y) => { if (!inb(x, y)) return false; const t = ttype[idx(x, y)]; return (t === 6 || t === 9 || t === 8) && !(grid[idx(x, y)] & B_BLOCK); };
+const MAP = {"n":96,"rows":["WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwwwwwwwwwwWWWWWWWWWWWWWWWWWWwwwwwwwwwwwwwWWWW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwwwwwwwSwwwwWWWWWWWWWWWWWWWWwwwSSSSTSSSSwwwWWW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwwSSSSSSSSSSwwwWWWWWWWWWWWWwwwwwTTTT.....SSTwwWW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwwSSS.......SSwwwWWWWWWWwwwwwwwSTTTTT......STwwWW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwSS..........SSSwwwWWWwwwwSTSSSSTTTTT.......TTwwW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwSS............SSSSwwWwwwSSS..................TwwW","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwwS................SSwwwwSS....................TSww","WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwTS.................SwwwwS.....................SSww","WWWWWWWWWWWWWWWWWWwwwwwWWWWWWWWWWWWWWWWWWWWWWwwS.................SwwwwS......................SSw","WWWWWWWWWWWWWWWWwwwwwwwwwwwwwwWWWWWWWWWWWWWWWwwSS...............SSwwwwS......................SSw","WWWWWWWWWWWWWWWWwwSSSSSSwwwwwwwWWWWWWWWWWWWWWWwwSS..............SBBBBBS.......................TS","WWWWWWWWWWWWWWWwwKS...SSSTTTSwwwWWWWWWWWWWWWWWBBBS.............SBBBBBBSS......................SS","WWWWWWWWWWWWWWwwKK..........SSwwWWWWWWWWWWWBBBBBBS............SSwBBBBBBS......................SS","WWWWWWWWWWWWWWwwKK...........SSwwWWWWWWWBBBBBBBBBS............SwwWWWWwwSSK....................SS","WWWWWWWWWWWWWWwTT............SSwwWWWBBBBBBBBBBBwwS...........SSwwWWWWwwSSKK..................SSw","WWWWWWWWWWWWWwwTT.............SSwBBBBBBBBBBBWWWwwS..........SSwwWWWWWwwKKKK.................SSww","WWWWWWWWWWWWWwwTS..............SSBBBBBBBWWWWWWWwwSS........SSSwwWWWWWwwKKKK................STwwW","WWWWWWWWWWWWWWwTS...............SSBBBWWWWWWWWWWWwwSSSS....SSwwwWWWWWWwwKKK.................SwwwW","WWWWWWWWWWWWWWwSS................SSwwWWWWWWWWWWWwwwwwSSSSSSwwwWWWWWWWWwwT..................SwwWW","WWWWWWWWWWWWWWwwS.................SwwWWWWWWWWWWWWWwwBBBBSwwwwWWWWWWWWWwwSSS..T.............SwwWW","WWWWWWWWWWWWWWwSS.................SSwWWWWWWWWWWWWWWWBBBwwwwWWWWWWWWWWWWwwSTSTTT........T...SwWWW","WWWWWWWWWWWWWwwSS.................SwwWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWwwwSTTTTTTT..TTT..KSwWWW","WWWWWWWWWWWWWwwS.................TSwwWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWwwwwTTTTTT....KKKKKwWWW","WWWWWWWWWWWWWwTT................TTwwWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWwwwTTTT....KKKKKwwWWW","WWWWWWWWWWWWWwTTT..............TTwwWWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWWWWWWWWwwTSSSS...KKKKwwWWW","WWWWWWWWWWWWWwTTTT...........STTwwwWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWwwwSSSSSSKKKwwWWWW","WWWWWWWWWWWWWwwTTTT........SSTTwwwWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWwwwBBBwwwwwwWWWWW","WWWWWWWWWWWWWwwwTSSS......SSTwwwWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBwwwwwWWWWWW","WWWWWWWWWWWWWWWwwwwSSS...SSwwwwWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWWwwBSSSSSTwwwWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWWWBBBBSSwwwWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWWWBBBwwwwwWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWWBBBBWWwWWWWWWWWWWWWWWWWWWWWWWwwwwBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWwwwwwwwwBBBBwwWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWWWWWwwwwSSSSSSSSSSwwwWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWW","WWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWWWWWwwTTTSSSSSSSSSSSwwWWWWWWWWWWWWWWWWWWWWWWWWWBBBwwwwWWWWWWW","WWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWwwwwSTTT...K....KKKSwwWWWWWWWWWWWWWWWWWWWWWWWWBBBwwwwwwWWWWW","WWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWwwwwSTSTTT..KKK...KKKSSwwwWWWWWWWWWWWWWWWWWwwwwwBBSSSSTwwwWWWW","WWWWWWWWWwwWWWWBBBWWWWWWWWWWWWWWWwwSSSSSS......K....KKKSSSwwwWWWWWWWWWWWWWWWwwwwwwSSS...SSSwwWWW","WWWWWWWwwwwwwWBBBBWWWWWWWWWWWWWWwwTTS....................SSwwWWWWWWWWWWWWWWwwSSSSSS......SSwwWWW","WWWWWWwwwTTTwwBBBWWWWWWWWWWWWWWWwwTT......................SSwwWWWWWWWWWWWWWwwSS...........SSwWWW","WWWWWwwwSSTTSSBBBWWWWWWWWWWWWWWWwwTTTTT....................TTwwWWWWWWWWWWWWwSS............SSwwWW","WWWWWwwSS...SSSBBwWWWWWWWWWWWWWWwwTTTTTT......CCCC........KKKwwWWWWWWWWWWWwwSS.............SwWWW","WWWWwwSS......SSSwwwWWWWWWWWWWWWWwTTTTTT....RRCCCCCC.....KKKKKwwWWWWWWWWWWwwS.............SSwWWW","WWwwwSS........SSSwwwWWWWWWWWWWWWwTTTTTTT..RRRRHHHHCC....KKKKSwwWWWWWWWWWwwSS.............SSwWWW","WWwwSS...........SSSwwWWWWWWWWWWwwwSTTTT...RRRHHHHHHC....KKKKSSwwWBBBBBBBBSS..............SSwwWW","WwwSS..............SSwwWWWWWWWWWwwS..TTT..CCRHHHHHHHCC....KKKSSBBBBBBBBBBBS................SwwWW","WwwSS...............SSwwWWWWWWBBBSS..TTT..CCHHHHHHHHCC..TT...SSBBBBBBBBBBBS................SSwWW","WWwSS................SBBBBBBBBBBBSS...TT..CCHHHHHHHHCC..TTT..SSBBBWWWWWWwwSS...............SSwwW","WWwwS................SBBBBBBBBBBBSSKKK....CCHHHHHHHRCC..TTT..SwwWWWWWWWWWwwSS..............SSwwW","WWwwSS..............SSBBBBBBBBWwwSSKKKK....CHHHHHHRRR...TTTTSwwwWWWWWWWWWWwwSSS...........SSwwWW","WWWwSS.............SSwwWWWWWWWWWwwSKKKK....CCHHHHRRRR..TTTTTTTwWWWWWWWWWWWWwwwSSS........SSwwwWW","WWWwSS.............SwwWWWWWWWWWWwwKKKKK.....CCCCCCRR....TTTTTTwWWWWWWWWWWWWWwwwSSS......SSwwWWWW","WWWwS.............SSwwWWWWWWWWWWWwwKKK........CCCC......TTTTTTwwWWWWWWWWWWWWWWwBBSSS...SSwwWWWWW","WWwwSS............SSwWWWWWWWWWWWWwwTT....................TTTTTwwWWWWWWWWWWWWWWWBBBSSTTSSwwwWWWWW","WWWwSS...........SSwwWWWWWWWWWWWWWwwSS......................TTwwWWWWWWWWWWWWWWWBBBwwTTTwwwWWWWWW","WWWwwSS......SSSSSSwwWWWWWWWWWWWWWWwwSS....................STTwwWWWWWWWWWWWWWWBBBBWwwwwwwWWWWWWW","WWWwwSSS...SSSwwwwwwWWWWWWWWWWWWWWWwwwSSSKKK....K......SSSSSSwwWWWWWWWWWWWWWWWBBBWWWWwwWWWWWWWWW","WWWWwwwTSSSSBBwwwwwWWWWWWWWWWWWWWWWWwwwSSKKK...KKK..TTTSTSwwwwWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWW","WWWWWwwwwwwBBBWWWWWWWWWWWWWWWWWWWWWWWWwwSKKK....K...TTTSwwwwWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWW","WWWWWWWwwwwBBBWWWWWWWWWWWWWWWWWWWWWWWWWwwSSSSSSSSSSSTTTwwWWWWWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWwwwSSSSSSSSSSwwwwWWWWWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWwwBBBBwwwwwwwwWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBwwwwWWWWWWWWWWWWWWWWWWWWWWwWWBBBBWWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWwwwwwBBBWWWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWwwwSSBBBBWWWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWwwwTSSSSSBwwWWWWWWWWWWWWWWWWW","WWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWWwwwwSS...SSSwwwwWWWWWWWWWWWWWWW","WWWWWWwwwwwBBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWWWwwwTSS......SSSTwwwWWWWWWWWWWWWW","WWWWWwwwwwwBBBwwwWWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWWwwwTTSS........TTTTwwWWWWWWWWWWWWW","WWWWwwKKKSSSSSSwwwWWWWWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWwwwTTS...........TTTTwWWWWWWWWWWWWW","WWWwwKKKK...SSSSTwwWWWWWWWWWWWWWWWWWWWWWWBBBBWWWWWWWWWWWWWWWWwwTT..............TTTwWWWWWWWWWWWWW","WWWwwKKKKK....TTTTwwwWWWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWWwwTT................TTwWWWWWWWWWWWWW","WWWwKKKKK....TTTTTTwwwwWWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWwwST.................SwwWWWWWWWWWWWWW","WWWwSK..TTT..TTTTTTTSwwwWWWWWWWWWWWWWWWWWBBBWWWWWWWWWWWWWWWwwS.................SSwwWWWWWWWWWWWWW","WWWwS...T........TTTSTSwwWWWWWWWWWWWWwwwwBBBWWWWWWWWWWWWWWWwSS.................SSwWWWWWWWWWWWWWW","WWwwS.............T..SSSwwWWWWWWWWWwwwwSBBBBwwWWWWWWWWWWWWWwwS.................SwwWWWWWWWWWWWWWW","WWwwS..................TwwWWWWWWWWwwwSSSSSSwwwwwWWWWWWWWWWWwwSS................SSwWWWWWWWWWWWWWW","WwwwS.................KKKwwWWWWWWwwwSS....SSSSwwWWWWWWWWWWWBBBSS...............STwWWWWWWWWWWWWWW","WwwTS................KKKKwwWWWWWwwSSS........SSwwWWWWWWWBBBBBBBSS..............STwwWWWWWWWWWWWWW","wwSS.................KKKKwwWWWWWwwSS..........SwwWWWBBBBBBBBBBBwSS.............TTwwWWWWWWWWWWWWW","wSS..................KKSSwwWWWWwwSS...........SwwBBBBBBBBBBBWWWwwSS............TTwWWWWWWWWWWWWWW","SS....................KSSwwWWWWwwS............SBBBBBBBBBWWWWWWWwwSS...........KKwwWWWWWWWWWWWWWW","SS......................SBBBBBBwSS............SBBBBBBWWWWWWWWWWWwwSS..........KKwwWWWWWWWWWWWWWW","SS......................SSBBBBBBS.............SBBBWWWWWWWWWWWWWWwwwSTTTSSS...SKwwWWWWWWWWWWWWWWW","ST.......................SBBBBBS..............SSwwWWWWWWWWWWWWWWWwwwwwwwSSSSSSwwWWWWWWWWWWWWWWWW","wSS......................SwwwwSS...............SSwwWWWWWWWWWWWWWWWwwwwwwwwwwwwwwWWWWWWWWWWWWWWWW","wSS......................SwwwwS.................SwwWWWWWWWWWWWWWWWWWWWWWWwwwwwWWWWWWWWWWWWWWWWWW","wwSS.....................SwwwwS.................STwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","wwST....................SSwwwwSS................SwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WwwT..................SSSwwwWwwSSSS............SSwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WwwTT.......TTTTTSSSSTSwwwwWWWwwwSSS..........SSwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WWwwTS......TTTTTSwwwwwwwWWWWWWWwwwSS.......SSSwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WWwwTSS.....TTTTwwwwwWWWWWWWWWWWWwwwSSSSSSSSSSwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WWWwwwSSSSTSSSSwwwWWWWWWWWWWWWWWWWwwwwSwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","WWWWwwwwwwwwwwwwwWWWWWWWWWWWWWWWWWWwwwwwwwwwwwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"],"res":[["farm",14,87],["farm",80,7],["farm",10,87],["farm",84,7],["farm",18,85],["farm",76,9],["farm",13,76],["farm",81,18],["gold",6,77],["gold",88,17],["oil",17,80],["oil",77,14],["farm",32,85],["farm",62,9],["farm",37,81],["farm",57,13],["farm",42,79],["farm",52,15],["gold",44,82],["gold",50,12],["oil",44,85],["oil",50,9],["farm",17,50],["farm",77,44],["farm",6,49],["farm",88,45],["farm",7,45],["farm",87,49],["gold",11,43],["gold",83,51],["oil",14,45],["oil",80,49],["farm",28,18],["farm",66,76],["farm",28,21],["farm",66,73],["farm",19,14],["farm",75,80],["gold",19,24],["gold",75,70],["oil",24,13],["oil",70,81],["gold",41,43],["gold",53,51],["oil",41,50],["oil",53,44]],"hqs":[[11,82],[81,11],[38,85],[54,8],[10,49],[82,44],[22,19],[70,74]]};
 let BASES = [];
 const BLOCK_T = new Set([2, 4, 5, 6, 9]);
 function loadMap() {
@@ -207,15 +219,14 @@ function loadMap() {
 let units, blds, res, effects, teams, nextId, gameTime, selection, groups, messages, pings, lastAlert, gameOver, stats;
 let vis, explored;
 
-function newTeam() { return { min: 50, gas: 0, supUsed: 0, supCap: 0, stim: false, gathered: 0, made: 0, lost: 0, kills: 0 }; }
+function newTeam() { return { min: 1000, gas: 0, income: 0, supUsed: 0, supCap: 0, stim: false, gathered: 0, made: 0, lost: 0, kills: 0 }; }
 
 function addRes(kind, tx, ty) {
-  const w = kind === 'gas' ? 2 : 1, h = w;
-  for (let y = ty; y < ty + h; y++) for (let x = tx; x < tx + w; x++) if (!inb(x, y) || grid[idx(x, y)]) return null;
-  const r = { id: nextId++, kind, tx, ty, w, h, amount: kind === 'gas' ? 2500 : 1500, x: (tx + w / 2) * TILE, y: (ty + h / 2) * TILE, miner: null, ref: null, isRes: true, seen: false, v: rng() * 10 };
-  for (let y = ty; y < ty + h; y++) for (let x = tx; x < tx + w; x++) grid[idx(x, y)] |= R_BLOCK;
+  const w = 2, h = 2;
+  const r = { id: nextId++, kind, tx, ty, w, h, amount: 1e9, x: (tx + w / 2) * TILE, y: (ty + h / 2) * TILE, miner: null, ref: null, isRes: true, seen: false, v: rng() * 10 };
   res.push(r); return r;
 }
+function resAt(kind, tx, ty) { return res.find(r => r.kind === kind && r.tx === tx && r.ty === ty); }
 function makeUnit(type, team, x, y) {
   const t = UT[type];
   const u = { id: nextId++, isUnit: true, type, team, x, y, hp: t.hp, maxhp: t.hp, angle: team === 0 ? -0.8 : 2.3, order: { type: 'idle' }, target: null,
@@ -228,10 +239,8 @@ function makeBld(type, team, tx, ty, done) {
   const b = { id: nextId++, isBld: true, type, team, tx, ty, w: t.w, h: t.h, x: (tx + t.w / 2) * TILE, y: (ty + t.h / 2) * TILE,
     hp: done ? t.hp : t.hp * 0.1, maxhp: t.hp, done: !!done, progress: done ? 1 : 0, queue: [], rally: null, cd: 0, target: null, seen: false, builder: null, research: null, flash: 0, geyser: null };
   for (let y = ty; y < ty + t.h; y++) for (let x = tx; x < tx + t.w; x++) if (inb(x, y)) grid[idx(x, y)] |= B_BLOCK;
-  if (type === 'refinery') {
-    const g = res.find(r => r.kind === 'gas' && r.tx === tx && r.ty === ty); if (g) { g.ref = b; b.geyser = g; }
-  }
-  blds.push(b);
+  if (t.spot) { const g = resAt(t.spot, tx, ty); if (g) { g.ref = b; b.geyser = g; } }
+  blds.push(b); terrDirty = true;
   // 겹친 유닛 밀어내기
   for (const u of units) if (u.team === team || true) { const tx2 = Math.floor(u.x / TILE), ty2 = Math.floor(u.y / TILE); if (tx2 >= tx && tx2 < tx + t.w && ty2 >= ty && ty2 < ty + t.h) pushOut(u); }
   return b;
@@ -240,13 +249,13 @@ function pushOut(u) {
   const t = freeTileNear(u.x / TILE, u.y / TILE, 8);
   if (t) { u.x = (t.x + 0.5) * TILE; u.y = (t.y + 0.5) * TILE; u.path = null; u.goal = null; }
 }
-function freeTileNear(fx, fy, maxR, pref) {
+function freeTileNear(fx, fy, maxR, pref, W = walk) {
   const cx = Math.floor(fx), cy = Math.floor(fy);
   let best = null, bd = 1e9;
   for (let r = 0; r <= maxR; r++) {
     for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
       if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) !== r) continue;
-      if (!walk(x, y)) continue;
+      if (!W(x, y)) continue;
       const d = pref ? dist(x + 0.5, y + 0.5, pref.x, pref.y) : dist(x + 0.5, y + 0.5, fx, fy);
       if (d < bd) { bd = d; best = { x, y }; }
     }
@@ -260,9 +269,9 @@ const N = MW * MH;
 const gS = new Float32Array(N), came = new Int32Array(N), stampA = new Int32Array(N), closedA = new Int32Array(N);
 let stamp = 1;
 const heapN = new Int32Array(N * 4), heapF = new Float32Array(N * 4);
-function astar(sx, sy, gx, gy) {
-  if (!walk(sx, sy)) { const f = freeTileNear(sx + 0.5, sy + 0.5, 4); if (!f) return null; sx = f.x; sy = f.y; }
-  if (!walk(gx, gy)) { const f = freeTileNear(gx + 0.5, gy + 0.5, 8, { x: sx + 0.5, y: sy + 0.5 }); if (!f) return null; gx = f.x; gy = f.y; }
+function astar(sx, sy, gx, gy, W = walk) {
+  if (!W(sx, sy)) { const f = freeTileNear(sx + 0.5, sy + 0.5, 4, null, W); if (!f) return null; sx = f.x; sy = f.y; }
+  if (!W(gx, gy)) { const f = freeTileNear(gx + 0.5, gy + 0.5, 12, { x: sx + 0.5, y: sy + 0.5 }, W); if (!f) return null; gx = f.x; gy = f.y; }
   stamp++;
   const s = idx(sx, sy), g = idx(gx, gy);
   let hn = 0;
@@ -279,8 +288,8 @@ function astar(sx, sy, gx, gy) {
     const hh = h(cx, cy); if (hh < bestH) { bestH = hh; best = cur; }
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       if (!dx && !dy) continue;
-      const nx = cx + dx, ny = cy + dy; if (!walk(nx, ny)) continue;
-      if (dx && dy && (!walk(cx + dx, cy) || !walk(cx, cy + dy))) continue;
+      const nx = cx + dx, ny = cy + dy; if (!W(nx, ny)) continue;
+      if (dx && dy && (!W(cx + dx, cy) || !W(cx, cy + dy))) continue;
       const ni = idx(nx, ny); if (closedA[ni] === stamp) continue;
       const ng = gS[cur] + (dx && dy ? 1.414 : 1);
       if (stampA[ni] !== stamp || ng < gS[ni]) { stampA[ni] = stamp; gS[ni] = ng; came[ni] = cur; push(ni, ng + h(nx, ny)); }
@@ -291,20 +300,20 @@ function astar(sx, sy, gx, gy) {
   out.reverse();
   return out;
 }
-function losClear(ax, ay, bx, by, r) {
+function losClear(ax, ay, bx, by, r, W = walk) {
   const d = dist(ax, ay, bx, by); const steps = Math.ceil(d / 8);
   for (let i = 1; i <= steps; i++) {
     const t = i / steps; const x = ax + (bx - ax) * t, y = ay + (by - ay) * t;
-    for (const [ox, oy] of [[0, 0], [r, r], [-r, r], [r, -r], [-r, -r]]) if (!walk(Math.floor((x + ox) / TILE), Math.floor((y + oy) / TILE))) return false;
+    for (const [ox, oy] of [[0, 0], [r, r], [-r, r], [r, -r], [-r, -r]]) if (!W(Math.floor((x + ox) / TILE), Math.floor((y + oy) / TILE))) return false;
   }
   return true;
 }
-function smooth(path, sx, sy, r) {
+function smooth(path, sx, sy, r, W = walk) {
   if (!path || path.length < 2) return path;
   const out = []; let cx = sx, cy = sy, i = 0;
   while (i < path.length) {
     let j = path.length - 1;
-    while (j > i && !losClear(cx, cy, path[j].x, path[j].y, r)) j--;
+    while (j > i && !losClear(cx, cy, path[j].x, path[j].y, r, W)) j--;
     out.push(path[j]); cx = path[j].x; cy = path[j].y; i = j + 1;
   }
   return out;
@@ -319,12 +328,13 @@ function processPaths() {
   let n = 0;
   while (pathQueue.length && n < 14) {
     const u = pathQueue.shift(); if (u.hp <= 0 || !u.goal) continue; n++;
-    const p = astar(Math.floor(u.x / TILE), Math.floor(u.y / TILE), Math.floor(u.goal.x / TILE), Math.floor(u.goal.y / TILE));
+    const W = UT[u.type].naval ? navWalk : walk;
+    const p = astar(Math.floor(u.x / TILE), Math.floor(u.y / TILE), Math.floor(u.goal.x / TILE), Math.floor(u.goal.y / TILE), W);
     u.pathPending = false;
     if (!p) { u.path = []; continue; }
     const gx = Math.floor(u.goal.x / TILE), gy = Math.floor(u.goal.y / TILE);
-    if (p.length && walk(gx, gy)) { const last = p[p.length - 1]; if (Math.floor(last.x / TILE) === gx && Math.floor(last.y / TILE) === gy) p[p.length - 1] = { x: u.goal.x, y: u.goal.y }; }
-    u.path = smooth(p, u.x, u.y, UT[u.type].r * 0.6);
+    if (p.length && W(gx, gy)) { const last = p[p.length - 1]; if (Math.floor(last.x / TILE) === gx && Math.floor(last.y / TILE) === gy) p[p.length - 1] = { x: u.goal.x, y: u.goal.y }; }
+    u.path = smooth(p, u.x, u.y, UT[u.type].naval ? 4 : UT[u.type].r * 0.6, W);
   }
 }
 
@@ -337,22 +347,26 @@ function startGame(d, pvp) {
   teams = [newTeam(), newTeam()]; pathQueue = []; fogTimer = 0;
   rng = mulberry((Math.random() * 1e9) | 0);
   loadMap();
-  for (const [k, x, y] of MAP.res) addRes(k === 'gas' ? 'gas' : 'min', x, y);
-  vis = new Uint8Array(N); explored = new Uint8Array(N);
+  for (const [k, x, y] of MAP.res) addRes(k, x, y);
+  vis = new Uint8Array(N); explored = new Uint8Array(N); terrDirty = true;
   const p = makeBld('hq', 0, MAP.hqs[0][0], MAP.hqs[0][1], true);
   const e = makeBld('hq', 1, MAP.hqs[1][0], MAP.hqs[1][1], true);
-  for (const hq of [p, e]) for (let i = 0; i < 5; i++) {
-    const f = freeTileNear(hq.x / TILE, hq.y / TILE, 6, { x: 48, y: 48 });
-    makeUnit('worker', hq.team, (f.x + .5) * TILE + (i - 2) * 7, (f.y + .5) * TILE + (i % 2) * 6);
+  for (const hq of [p, e]) {
+    const fs0 = res.filter(r => r.kind === 'farm').sort((a, b) => dist(a.x, a.y, hq.x, hq.y) - dist(b.x, b.y, hq.x, hq.y))[0];
+    if (fs0) makeBld('farm', hq.team, fs0.tx, fs0.ty, true);
+    for (let i = 0; i < 3; i++) {
+      const f = freeTileNear(hq.x / TILE, hq.y / TILE, 6, { x: 48, y: 48 });
+      makeUnit('worker', hq.team, (f.x + .5) * TILE + (i - 1) * 9, (f.y + .5) * TILE + (i % 2) * 6);
+    }
   }
-  for (const u of units) { const near = nearestFreeMineral(u, u); if (near) orderGather(u, near); }
+  computeTerritory();
   AI = pvp ? null : makeAI(e);
   viewHeightBase.v = DEFAULT_VH(); px.set({ viewHeight: viewHeightBase.v });
   centerOn(p.x, p.y);
   mode = null; buildMenu = false; placing = null;
   document.getElementById('menu').hidden = true; document.getElementById('end').hidden = true;
   running = true;
-  msg(pvp ? '친구와 대결 시작! 파란 군대를 지휘합니다.' : '작전 개시! 공병으로 광석을 캐고 병영을 지으세요.', '#9fd0ff');
+  msg(pvp ? '친구와 대결 시작! 파란 군대를 지휘합니다.' : '작전 개시! 공병으로 밭에 농장을 지어 골드를 늘리세요.', '#9fd0ff');
 }
 
 // ================== 명령 ==================
@@ -399,7 +413,7 @@ function smartOrder(list, wx, wy, forceAttack, entIn, team = ME) {
     for (const u of mine) orderAttack(u, ent);
     team === ME && addEffect({ k: 'click', x: ent.x, y: ent.y, life: 0.4, col: '#ff5555' }); return;
   }
-  if (ent && (ent.isRes || (ent.isBld && ent.type === 'refinery' && ent.team === team && ent.done))) {
+  if (false) {
     const ws = mine.filter(u => u.type === 'worker');
     let r = ent; if (ent.isRes && ent.kind === 'gas' && ent.ref && ent.ref.team === team) r = ent.ref;
     if (ws.length && !(r.isRes && r.kind === 'gas')) {
@@ -413,6 +427,7 @@ function smartOrder(list, wx, wy, forceAttack, entIn, team = ME) {
   if (ent && ent.isBld && ent.team === team) {
     const ws = mine.filter(u => u.type === 'worker');
     if (!ent.done && ws.length) { for (const u of ws) { releaseMiner(u); u.order = { type: 'build', bld: ent, phase: 'go' }; u.goal = null; u.path = null; } return; }
+    if (ent.done && ent.hp < ent.maxhp && ws.length) { for (const u of ws) { releaseMiner(u); u.order = { type: 'repair', bld: ent }; u.goal = null; u.path = null; } if (team === ME) addEffect({ k: 'click', x: ent.x, y: ent.y, life: 0.4, col: '#66ff99' }); const rest = mine.filter(u => u.type !== 'worker'); const tg = formationTargets(rest, wx, wy); rest.forEach((u, i) => orderMove(u, tg[i].x, tg[i].y)); return; }
     if (ent.type === 'hq' && ent.done && ws.some(u => u.carry)) { for (const u of ws) if (u.carry) { releaseMiner(u); u.order = { type: 'gather', res: nearestRes(u, u.carryType === 'gas' ? 'gasref' : 'min', team), phase: 'return' }; u.goal = null; } }
   }
   const tg = formationTargets(mine, wx, wy);
@@ -501,10 +516,16 @@ function hasDone(team, type) { return blds.some(b => b.team === team && b.type =
 function reqMet(team, req) { return !req || hasDone(team, req); }
 function canPlace(type, tx, ty, team, builder) {
   const t = BT[type];
-  if (type === 'refinery') {
-    const g = res.find(r => r.kind === 'gas' && r.tx === tx && r.ty === ty && !r.ref && r.amount > 0);
-    return !!g;
+  if (t.spot) {
+    const g = resAt(t.spot, tx, ty);
+    if (!g || g.ref) return false;
+    if (!territoryOK(team, tx, ty, 2, 2)) return false;
+    if (team === ME && !explored[idx(tx, ty)]) return false;
+    return true;
   }
+  if (!territoryOK(team, tx, ty, t.w, t.h)) return false;
+  for (const r of res) if (tx < r.tx + 2 && tx + t.w > r.tx && ty < r.ty + 2 && ty + t.h > r.ty) return false;
+  if (t.harbor) { let wet = false; for (let y = ty - 1; y <= ty + t.h; y++) for (let x = tx - 1; x <= tx + t.w; x++) if (inb(x, y) && (ttype[idx(x, y)] === 6 || ttype[idx(x, y)] === 9)) wet = true; if (!wet) return false; }
   for (let y = ty; y < ty + t.h; y++) for (let x = tx; x < tx + t.w; x++) {
     if (!inb(x, y) || grid[idx(x, y)] || ttype[idx(x, y)] === 3 || ttype[idx(x, y)] === 8) return false;
     if (team === ME && !explored[idx(x, y)]) return false;
@@ -532,8 +553,32 @@ function supply() {
   for (const t of teams) t.supCap = Math.min(200, t.supCap);
 }
 
+// ---- 영토: 건물 주변이 그 팀 땅 ----
+let terrOwner = new Int8Array(MW * MH).fill(-1), terrDirty = true;
+function computeTerritory() {
+  terrOwner.fill(-1); const bestD = new Float32Array(MW * MH).fill(1e9);
+  for (const b of blds) {
+    const R = BT[b.type].claim || 0; if (!R) continue;
+    const cx = b.tx + b.w / 2, cy = b.ty + b.h / 2, rr = R + Math.max(b.w, b.h) / 2;
+    for (let y = Math.floor(cy - rr); y <= cy + rr; y++) for (let x = Math.floor(cx - rr); x <= cx + rr; x++) {
+      if (!inb(x, y)) continue; const t = ttype[idx(x, y)]; if (t === 6 || t === 9) continue;
+      const d = Math.hypot(x + .5 - cx, y + .5 - cy); if (d > rr) continue;
+      const i = idx(x, y); if (d < bestD[i]) { bestD[i] = d; terrOwner[i] = b.team; }
+    }
+  }
+  terrDirty = false;
+  if (typeof onTerritory === 'function') onTerritory();
+}
+function territoryOK(team, tx, ty, w, h) {
+  for (let y = ty; y < ty + h; y++) for (let x = tx; x < tx + w; x++) { if (!inb(x, y)) return false; const o = terrOwner[idx(x, y)]; if (o !== -1 && o !== team) return false; }
+  return true;
+}
 function update(dt) {
   gameTime += dt;
+  if (terrDirty) computeTerritory();
+  for (const T of teams) T.income = 0;
+  for (const b of blds) { const I = BT[b.type].income; if (I && b.done) teams[b.team].income += I * (AI && b.team === 1 ? AI.mult : 1); }
+  for (const T of teams) { T.min += T.income * dt / 60; T.gathered += T.income * dt / 60; }
   buildHash();
   processPaths();
   supply();
@@ -544,7 +589,6 @@ function update(dt) {
   for (const u of units) if (u.hp <= 0 && !u.dead) killUnit(u);
   for (const b of blds) if (b.hp <= 0 && !b.dead) killBld(b);
   units = units.filter(u => !u.dead); blds = blds.filter(b => !b.dead);
-  res = res.filter(r => { if (r.amount <= 0 && r.kind === 'min') { for (let y = r.ty; y < r.ty + r.h; y++) for (let x = r.tx; x < r.tx + r.w; x++) grid[idx(x, y)] &= ~R_BLOCK; return false; } return true; });
   selection = selection.filter(e => alive(e) && !e.dead && (e.isRes || !e.hidden || e.team === ME));
   idMap.clear(); for (const a of [units, blds, res]) for (const e of a) idMap.set(e.id, e);
   for (const k in groups) groups[k] = groups[k].filter(e => !e.dead && e.hp > 0);
@@ -596,6 +640,7 @@ function updateUnit(u, dt) {
 
   if (o.type === 'gather') { gatherAI(u, dt); return; }
   if (o.type === 'build') { buildAI(u, dt); return; }
+  if (o.type === 'repair') { repairAI(u, dt); return; }
 
   if (u.target && !alive(u.target)) { u.target = null; if (o.type === 'attack') { u.order = { type: 'idle' }; } }
   if (u.target && u.target.team !== u.team && !canSee(u.team, u.target) && o.type !== 'attack') u.target = null;
@@ -624,7 +669,7 @@ function updateUnit(u, dt) {
     const canMove = o.type !== 'hold' && !u.sieged;
     const r = effRange(u);
     const d = edgeDist(u, u.target);
-    const minr = u.sieged ? T.siege.minr * TILE : 0;
+    const minr = u.sieged ? T.siege.minr * TILE : (T.minr || 0) * TILE;
     if (d <= r && d >= minr) {
       u.path = null; u.goal = null;
       turnTo(u, Math.atan2(u.target.y - u.y, u.target.x - u.x), dt);
@@ -677,9 +722,17 @@ function fire(u, t) {
   } else if (u.type === 'tank') {
     if (u.sieged) { addEffect({ k: 'shell', x: mx, y: my, tx: t.x, ty: t.y, life: 0.35, max: 0.35 }); addEffect({ k: 'boom', x: t.x, y: t.y, life: 0.5, max: 0.5, r: 30, delay: 0.3 }); splash(u, t.x, t.y, T.siege.splash * TILE, dmg, false, 0.3); }
     else { addEffect({ k: 'tracer', x: mx, y: my, tx: t.x, ty: t.y, life: 0.12, max: 0.12, w: 3, col: '#ffd27a' }); addEffect({ k: 'boom', x: t.x, y: t.y, life: 0.3, max: 0.3, r: 14 }); damage(t, dmg, u); }
+  } else if (T.arty) {
+    addEffect({ k: 'shell', x: mx, y: my, tx: t.x, ty: t.y, life: 0.6, max: 0.6, big: u.type === 'destroyer' });
+    addEffect({ k: 'boom', x: t.x, y: t.y, life: 0.55, max: 0.55, r: 30, delay: 0.5 });
+    splash(u, t.x, t.y, T.splash * TILE, dmg, false, 0.5);
   } else if (u.type === 'worker') { addEffect({ k: 'spark', x: t.x, y: t.y, life: 0.15, max: 0.15 }); damage(t, dmg, u); }
+  else if (u.type === 'ltank' || u.type === 'htank') {
+    addEffect({ k: 'tracer', x: mx, y: my, tx: t.x, ty: t.y, life: 0.12, max: 0.12, w: u.type === 'htank' ? 4 : 3, col: '#ffd27a', ta: isAir(t) ? 1 : 0 }); addEffect({ k: 'boom', x: t.x, y: t.y, life: 0.3, max: 0.3, r: u.type === 'htank' ? 22 : 14 });
+    damage(t, dmg, u); if (T.splash) splash(u, t.x, t.y, T.splash * TILE, dmg * 0.4, true);
+  }
   else {
-    addEffect({ k: 'tracer', x: mx, y: my, tx: t.x + (Math.random() - 0.5) * 8, ty: t.y + (Math.random() - 0.5) * 8, life: 0.07, max: 0.07, w: u.type === 'bike' || u.type === 'heli' ? 2.5 : 1.5, col: '#fff2a8', sa: SH0, ta: TH0 });
+    addEffect({ k: 'tracer', x: mx, y: my, tx: t.x + (Math.random() - 0.5) * 8, ty: t.y + (Math.random() - 0.5) * 8, life: 0.07, max: 0.07, w: u.type === 'sboat' || u.type === 'heli' ? 2.5 : u.type === 'sniper' ? 2 : 1.5, col: u.type === 'sniper' ? '#ffffff' : '#fff2a8', sa: SH0, ta: TH0 });
     damage(t, dmg, u);
   }
 }
@@ -697,8 +750,10 @@ function damage(t, dmg, src) {
   if (!t || t.hp <= 0 || t.isRes) return;
   const armor = t.isUnit ? UT[t.type].armor : BT[t.type].armor;
   if (src && src.isUnit && UT[src.type].vsMech && (t.isBld || UT[t.type].mech)) dmg *= UT[src.type].vsMech;
+  if (src && src.isUnit && UT[src.type].vsBio && t.isUnit && UT[t.type].bio) dmg *= UT[src.type].vsBio;
   const d = Math.max(0.5, dmg - armor);
   t.hp -= d; t.flash = 0.1;
+  if (d >= 1) addEffect({ k: 'num', x: t.x + (Math.random() - .5) * 10, y: t.y, n: Math.round(d), life: 0.8, max: 0.8, ta: isAir(t) ? 1 : 0, tm: t.team, top: t.isBld ? 1 : 0 });
   if (t.hp <= 0 && src) { teams[src.team].kills++; if (src.kills !== undefined) src.kills++; }
   if (src && src.team !== t.team) alertTeam(t.team, t);
   if (t.team === 1 && src && src.team === 0 && AI) { AI.threat = { x: src.x, y: src.y, t: gameTime }; }
@@ -828,16 +883,27 @@ function buildAI(u, dt) {
   moveToward(u, cx, cy, dt, 0);
 }
 
+function repairAI(u, dt) {
+  const b = u.order.bld;
+  if (!alive(b) || b.dead || !b.done || b.hp >= b.maxhp) { u.order = { type: 'idle' }; return; }
+  if (edgeDist(u, b) <= 20) {
+    u.path = null; u.goal = null; turnTo(u, Math.atan2(b.y - u.y, b.x - u.x), dt);
+    b.hp = Math.min(b.maxhp, b.hp + Math.max(25, b.maxhp * 0.03) * dt);
+    if (Math.random() < dt * 6) addEffect({ k: 'spark', x: b.tx * TILE + Math.random() * b.w * TILE, y: b.ty * TILE + Math.random() * b.h * TILE, life: 0.2, max: 0.2, col: '#9fe' });
+    return;
+  }
+  moveToward(u, b.x, b.y, dt, 0);
+}
 function separate(dt) {
   for (const u of units) {
     if (u.hidden || u.hp <= 0) continue;
-    const ghost = u.order.type === 'gather' || (u.order.type === 'build');
-    const r = UT[u.type].r; const air = !!UT[u.type].air;
+    const ghost = u.order.type === 'gather' || u.order.type === 'build' || u.order.type === 'repair';
+    const r = UT[u.type].r; const air = !!UT[u.type].air, nav = !!UT[u.type].naval;
     if (!ghost) {
       unitsNear(u.x, u.y, 30, o => {
         if (o === u || o.hidden || o.id < u.id) return;
         if (o.order.type === 'gather' || o.order.type === 'build') return;
-        if (air !== !!UT[o.type].air) return;
+        if (air !== !!UT[o.type].air || nav !== !!UT[o.type].naval) return;
         const rr = r + UT[o.type].r - 2; let dx = o.x - u.x, dy = o.y - u.y; let d = Math.hypot(dx, dy);
         if (d >= rr) return; if (d < 0.01) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d = Math.hypot(dx, dy); }
         const push = (rr - d) * 0.5; const nx = dx / d, ny = dy / d;
@@ -849,8 +915,9 @@ function separate(dt) {
     }
     // 막힌 칸 밀어내기
     const tx = Math.floor(u.x / TILE), ty = Math.floor(u.y / TILE);
-    if (!air && !walk(tx, ty)) {
-      const f = freeTileNear(u.x / TILE, u.y / TILE, 3);
+    const WK = nav ? navWalk : walk;
+    if (!air && !WK(tx, ty)) {
+      const f = freeTileNear(u.x / TILE, u.y / TILE, 3, null, WK);
       if (f) { const fx = (f.x + 0.5) * TILE, fy = (f.y + 0.5) * TILE; const d = dist(u.x, u.y, fx, fy); const s = Math.min(d, 120 * dt + 1); u.x += (fx - u.x) / d * s; u.y += (fy - u.y) / d * s; }
     }
     u.x = clamp(u.x, 8, WPX - 8); u.y = clamp(u.y, 8, HPX - 8);
@@ -862,33 +929,35 @@ function updateBld(b, dt) {
   b.flash -= dt;
   const T = BT[b.type]; const team = teams[b.team];
   if (!b.done) {
-    const bu = b.builder;
-    if (bu && alive(bu) && bu.order.type === 'build' && bu.order.bld === b && edgeDist(bu, b) <= 26) {
-      const inc = dt / T.time * (AI && b.team === 1 ? AI.buildMult : 1);
+    let crew = 0, bu = null;
+    unitsNear(b.x, b.y, (Math.max(b.w, b.h) + 2) * TILE, u => { if (u.team === b.team && u.type === 'worker' && u.order.type === 'build' && u.order.bld === b && edgeDist(u, b) <= 26) { crew++; bu = u; } });
+    if (crew > 0) {
+      const inc = dt / T.time * Math.min(crew, 4) * (crew > 1 ? 0.8 : 1) * (AI && b.team === 1 ? AI.buildMult : 1);
       b.progress = Math.min(1, b.progress + inc); b.hp = Math.min(b.maxhp, b.hp + T.hp * 0.9 * inc);
       if (b.progress >= 1) {
         b.done = true; b.builder = null;
         tmsg(b.team, T.name + ' 건설 완료', '#9fd0ff');
-        if (bu.type === 'worker') {
-          if (b.type === 'refinery') orderGather(bu, b);
-          else { const m = nearestFreeMineral(bu, bu); if (m && dist(m.x, m.y, bu.x, bu.y) < 15 * TILE) orderGather(bu, m); else bu.order = { type: 'idle' }; }
-        }
+        for (const u of units) if (u.team === b.team && u.order.type === 'build' && u.order.bld === b) u.order = { type: 'idle' };
       }
     }
     return;
   }
   // 포탑
-  if (b.type === 'turret') {
+  if (T.heal) {
+    unitsNear(b.x, b.y, T.healR * TILE, u => { if (u.team === b.team && UT[u.type].bio && u.hp < u.maxhp && distBld(b, u) <= T.healR * TILE) { u.hp = Math.min(u.maxhp, u.hp + T.heal * dt); if (Math.random() < dt * 2) addEffect({ k: 'heal', x: u.x, y: u.y, life: 0.6, max: 0.6 }); } });
+  }
+  if (T.dmg) {
     b.cd -= dt;
     if (b.target && (!alive(b.target) || distBld(b, b.target) > T.range * TILE || !canSee(b.team, b.target))) b.target = null;
     if (!b.target) {
       let best = null, bd = 1e9;
-      unitsNear(b.x, b.y, T.range * TILE + 30, o => { if (o.team !== b.team && o.hp > 0 && !o.hidden && canSee(b.team, o)) { const d = distBld(b, o); if (d <= T.range * TILE && d < bd) { bd = d; best = o; } } });
+      unitsNear(b.x, b.y, T.range * TILE + 30, o => { if (o.team !== b.team && o.hp > 0 && !o.hidden && canHit(b, o) && canSee(b.team, o)) { const d = distBld(b, o); if (d <= T.range * TILE && d < bd) { bd = d; best = o; } } });
       b.target = best;
     }
     if (b.target && b.cd <= 0) {
       b.cd = T.cd; b.angle = Math.atan2(b.target.y - b.y, b.target.x - b.x);
-      addEffect({ k: 'tracer', x: b.x + Math.cos(b.angle) * 14, y: b.y + Math.sin(b.angle) * 14, tx: b.target.x, ty: b.target.y, life: 0.1, max: 0.1, w: 2.5, col: '#ffe7a0', ta: isAir(b.target) ? 1 : 0 });
+      if (T.beam) addEffect({ k: 'tracer', x: b.x, y: b.y, tx: b.target.x, ty: b.target.y, life: 0.25, max: 0.25, w: 4, col: '#7fe8ff', sb: 1.7, ta: isAir(b.target) ? 1 : 0 });
+      else addEffect({ k: 'tracer', x: b.x + Math.cos(b.angle) * 14, y: b.y + Math.sin(b.angle) * 14, tx: b.target.x, ty: b.target.y, life: 0.1, max: 0.1, w: 2.5, col: '#ffe7a0', ta: isAir(b.target) ? 1 : 0 });
       damage(b.target, T.dmg, b);
     }
   }
@@ -910,20 +979,19 @@ function queuedSupplyAfter(b) { let s = 0; for (let i = 1; i < b.queue.length; i
 function distBld(b, o) { const dx = Math.max(b.tx * TILE - o.x, 0, o.x - (b.tx + b.w) * TILE), dy = Math.max(b.ty * TILE - o.y, 0, o.y - (b.ty + b.h) * TILE); return Math.hypot(dx, dy); }
 function spawnFrom(b, type) {
   const pref = b.rally ? { x: b.rally.x / TILE, y: b.rally.y / TILE } : { x: b.x / TILE, y: (b.ty + b.h + 2) };
-  let best = null, bd = 1e9;
-  for (let y = b.ty - 1; y <= b.ty + b.h; y++) for (let x = b.tx - 1; x <= b.tx + b.w; x++) {
+  let best = null, bd = 1e9; const SW_ = UT[type].naval ? navWalk : walk;
+  for (let ring = 1; ring <= 4 && !best; ring++) for (let y = b.ty - ring; y < b.ty + b.h + ring; y++) for (let x = b.tx - ring; x < b.tx + b.w + ring; x++) {
     if (y >= b.ty && y < b.ty + b.h && x >= b.tx && x < b.tx + b.w) continue;
-    if (!walk(x, y)) continue; const d = dist(x + 0.5, y + 0.5, pref.x, pref.y); if (d < bd) { bd = d; best = { x, y }; }
+    if (!SW_(x, y)) continue; const d = dist(x + 0.5, y + 0.5, pref.x, pref.y); if (d < bd) { bd = d; best = { x, y }; }
   }
-  if (!best) best = freeTileNear(b.x / TILE, b.y / TILE, 6);
+  if (!best) best = freeTileNear(b.x / TILE, b.y / TILE, 8, null, SW_);
   if (!best) return;
   const u = makeUnit(type, b.team, (best.x + 0.5) * TILE, (best.y + 0.5) * TILE);
   teams[b.team].made++;
   if (!(AI && b.team === 1)) {
     if (b.rally) {
-      if (b.rally.res && type === 'worker' && alive(b.rally.res)) orderGather(u, b.rally.res);
-      else orderMove(u, b.rally.x, b.rally.y);
-    } else if (type === 'worker') { const m = nearestFreeMineral(u, b); if (m) orderGather(u, m); }
+      orderMove(u, b.rally.x, b.rally.y);
+    }
   } else AI.onSpawn(u, b);
 }
 function killUnit(u) {
@@ -937,6 +1005,7 @@ function killBld(b) {
   b.dead = true;
   for (let y = b.ty; y < b.ty + b.h; y++) for (let x = b.tx; x < b.tx + b.w; x++) grid[idx(x, y)] &= ~B_BLOCK;
   if (b.geyser) b.geyser.ref = null;
+  terrDirty = true;
   if (b.inside) { b.inside.hidden = false; }
   for (let i = 0; i < 5; i++) addEffect({ k: 'boom', x: b.x + (Math.random() - 0.5) * b.w * TILE, y: b.y + (Math.random() - 0.5) * b.h * TILE, life: 0.6 + Math.random() * 0.5, max: 1.1, r: 26 + Math.random() * 20 });
   addEffect({ k: 'rubble', x: b.x, y: b.y, w: b.w, h: b.h, life: 30, max: 30 });
@@ -948,7 +1017,7 @@ function msg(text, col) { messages.push({ text, col: col || '#fff', t: gameTime 
 // ================== 생산 / 연구 ==================
 function pay(team, cost, quiet) {
   const t = teams[team];
-  if (t.min < cost[0]) { if (!quiet) tmsg(team, '광석이 부족합니다.', '#ffb35c'); return false; }
+  if (t.min < cost[0]) { if (!quiet) tmsg(team, '골드가 부족합니다.', '#ffb35c'); return false; }
   if (t.gas < cost[1]) { if (!quiet) tmsg(team, '석유가 부족합니다.', '#ffb35c'); return false; }
   t.min -= cost[0]; t.gas -= cost[1]; return true;
 }
@@ -1006,13 +1075,13 @@ for (let i = 0; i < MW * MH; i++) { fogImg.data[i * 4] = 3; fogImg.data[i * 4 + 
 
 // ================== 적 AI ==================
 function makeAI(hq) {
-  const diff = [{ mult: 0.75, buildMult: 0.85, wave0: 14, waveInc: 6, firstAt: 330, maxW: 16 }, { mult: 1.0, buildMult: 1.0, wave0: 12, waveInc: 8, firstAt: 250, maxW: 20 }, { mult: 1.3, buildMult: 1.2, wave0: 10, waveInc: 10, firstAt: 190, maxW: 24 }][difficulty];
+  const diff = [{ mult: 0.7, buildMult: 0.85, wave0: 12, waveInc: 6, firstAt: 300, maxW: 16 }, { mult: 1.0, buildMult: 1.0, wave0: 12, waveInc: 8, firstAt: 230, maxW: 20 }, { mult: 1.35, buildMult: 1.2, wave0: 10, waveInc: 10, firstAt: 170, maxW: 24 }][difficulty];
   return {
     ...diff, hq0: hq, t: 0, wave: 0, attacking: false, threat: null, home: { x: hq.x, y: hq.y },
-    plan: ['depot', 'barracks', 'refinery', 'depot', 'barracks', 'academy', 'turret', 'factory', 'depot', 'helipad', 'barracks', 'turret', 'factory', 'hq'],
+    plan: ['barracks', 'turret', 'barracks', 'factory', 'hospital', 'harbor', 'turret', 'helipad', 'factory', 'barracks', 'turret'],
     planI: 0, nextWaveAt: diff.firstAt, buildPending: 0,
     onSpawn(u, b) {
-      if (u.type === 'worker') { const m = nearestFreeMineral(u, b); if (m) orderGather(u, m); }
+      if (u.type === 'worker') { }
       else { const rp = this.rally(); orderMove(u, rp.x + (Math.random() - 0.5) * 100, rp.y + (Math.random() - 0.5) * 100); }
     },
     rally() { const hq = blds.find(b => b.team === 1 && b.type === 'hq') || this.hq0; return { x: hq.x - 7 * TILE, y: hq.y + 7 * TILE }; },
@@ -1025,84 +1094,76 @@ function aiTick(dt) {
   const A = AI, T = teams[1];
   const mine = units.filter(u => u.team === 1);
   const my = blds.filter(b => b.team === 1);
-  if (!my.length) return;
-  const hq = my.find(b => b.type === 'hq' && b.done);
+  const core = my.find(b => b.type === 'hq'); if (!core) return;
   const workers = mine.filter(u => u.type === 'worker');
   const army = mine.filter(u => u.type !== 'worker');
   const armySup = army.reduce((s, u) => s + UT[u.type].supply, 0);
-  const hqs = my.filter(b => b.type === 'hq' && b.done);
-  // 일꾼
-  if (hq && workers.length < A.maxW * Math.max(1, hqs.length) && hq.queue.length < 1) train(hq, 'worker', true);
-  // 놀고 있는 공병
-  for (const w of workers) if (w.order.type === 'idle') { const m = nearestFreeMineral(w, nearestHQ(w) || w); if (m) orderGather(w, m); }
-  // 석유
-  for (const r of my.filter(b => b.type === 'refinery' && b.done)) {
-    const n = workers.filter(w => w.order.type === 'gather' && w.order.res === r).length;
-    if (n < 3) { const w = workers.find(w => w.order.type === 'gather' && w.order.res && w.order.res.isRes && !w.carry); if (w) orderGather(w, r); }
+  const incomeB = my.filter(b => BT[b.type].income && b.type !== 'hq');
+  // 공병
+  const wantW = Math.min(9, 3 + Math.floor(incomeB.length / 2));
+  if (workers.length < wantW && core.queue.length < 1 && T.min > 150) train(core, 'worker', true);
+  // 놀고 있는 공병: 짓고 있는 건물 돕기 → 수리
+  const unfinished = my.filter(b => !b.done);
+  for (const w of workers) if (w.order.type === 'idle') {
+    const b = unfinished.sort((a, c) => dist(a.x, a.y, w.x, w.y) - dist(c.x, c.y, w.x, w.y))[0];
+    if (b) { w.order = { type: 'build', bld: b, phase: 'go' }; w.goal = null; continue; }
+    const hurt = my.find(b => b.done && b.hp < b.maxhp * 0.8 && !units.some(u => u.team === 0 && dist(u.x, u.y, b.x, b.y) < 8 * TILE));
+    if (hurt) { w.order = { type: 'repair', bld: hurt }; w.goal = null; }
   }
-  // 건설
-  const building = my.filter(b => !b.done).length + workers.filter(w => w.order.type === 'build' && !w.order.bld).length;
+  // 건설할 것 고르기
+  const pendingBuild = workers.filter(w => w.order.type === 'build' && !w.order.bld).length;
   const supLeft = T.supCap - T.supUsed;
   let want = null;
-  if (supLeft < 5 + armySup * 0.08 && T.supCap < 200 && !my.some(b => b.type === 'depot' && !b.done) && !workers.some(w => w.order.type === 'build' && w.order.btype === 'depot')) want = 'depot';
-  else if (A.planI < A.plan.length && building < 2) {
-    const nx = A.plan[A.planI];
-    const supNeed = [0, 10, 12, 0, 16, 20, 22, 26, 0, 30, 34, 38, 42, 50][A.planI] || 0;
-    if (T.supUsed >= supNeed && reqMet(1, BT[nx].req)) want = nx;
-  } else if (A.planI >= A.plan.length && building < 1 && T.min > 400) want = Math.random() < 0.5 ? 'barracks' : (Math.random() < 0.5 ? 'turret' : 'depot');
-  if (want) {
-    const c = BT[want].cost;
-    if (T.min >= c[0] && T.gas >= c[1]) {
-      const spot = aiFindSpot(want, hq || my[0]);
-      const w = workers.find(w => w.order.type === 'gather' && !w.carry && !(w.order.res && w.order.res.isBld)) || workers[0];
-      if (spot && w && pay(1, c, true)) {
-        orderBuild(w, want, spot.x, spot.y);
-        if (want !== 'depot' || A.plan[A.planI] === 'depot') { if (A.plan[A.planI] === want) A.planI++; }
-      } else if (!spot && A.plan[A.planI] === want) A.planI++;
-    }
+  const houseBusy = my.some(b => b.type === 'house' && !b.done) || workers.some(w => w.order.type === 'build' && w.order.btype === 'house');
+  const targetIncome = Math.min(14, 1 + Math.floor(gameTime / 35));
+  if (supLeft < 4 + armySup * 0.1 && T.supCap < 200 && !houseBusy) want = 'house';
+  else if (pendingBuild + unfinished.length < 2) {
+    if (incomeB.length < targetIncome && T.min >= 500) want = 'income';
+    else if (A.planI < A.plan.length) want = A.plan[A.planI];
+    else if (T.min > 1500) want = ['barracks', 'turret', 'factory', 'turret', 'harbor', 'helipad'][(Math.random() * 6) | 0];
   }
-  // 연구
-  const ac = my.find(b => b.type === 'academy' && b.done);
-  if (ac && !T.stim && !ac.research && T.min > 150 && T.gas > 100) startResearch(ac, 'stim');
-  // 병력
-  const bio = army.filter(u => UT[u.type].bio && u.type !== 'medic').length, med = army.filter(u => u.type === 'medic').length;
+  if (want) {
+    let type = want, spot = null;
+    if (want === 'income') {
+      // 살 수 있는 가장 좋은 자원 자리
+      const cands = res.filter(r => !r.ref && territoryOK(1, r.tx, r.ty, 2, 2) && dist(r.x, r.y, core.x, core.y) < (20 + gameTime / 10) * TILE)
+        .filter(r => T.min >= BT[SPOT_BLD[r.kind]].cost[0])
+        .sort((a, b) => (dist(a.x, a.y, core.x, core.y) - BT[SPOT_BLD[a.kind]].income * 0.02 * TILE) - (dist(b.x, b.y, core.x, core.y) - BT[SPOT_BLD[b.kind]].income * 0.02 * TILE));
+      const r = cands.find(r => !workers.some(w => w.order.type === 'build' && w.order.tx === r.tx && w.order.ty === r.ty));
+      if (r) { type = SPOT_BLD[r.kind]; spot = { x: r.tx, y: r.ty }; }
+    } else spot = aiFindSpot(type, core);
+    const c = BT[type] && BT[type].cost;
+    if (spot && c && T.min >= c[0]) {
+      const w = workers.filter(w => w.order.type === 'idle' || w.order.type === 'repair').sort((a, b) => dist(a.x, a.y, spot.x * TILE, spot.y * TILE) - dist(b.x, b.y, spot.x * TILE, spot.y * TILE))[0] || workers[0];
+      if (w && pay(1, c, true)) { orderBuild(w, type, spot.x, spot.y); if (want === A.plan[A.planI]) A.planI++; }
+    } else if (!spot && want === A.plan[A.planI]) A.planI++;
+  }
+  // 병력 생산 (경제가 모자라면 돈을 남겨 둠)
+  const reserve = 250 + (incomeB.length < targetIncome ? 650 : 0) + (want === 'house' ? 300 : 0);
+  const count = t => army.filter(u => u.type === t).length;
   for (const b of my) {
-    if (!b.done || b.queue.length >= 2) continue;
-    if (b.type === 'barracks') {
-      let t = 'rifle';
-      if (hasDone(1, 'academy')) { if (med < bio / 5) t = 'medic'; else if (Math.random() < 0.25) t = 'flame'; }
-      train(b, t, true);
-    } else if (b.type === 'factory') train(b, Math.random() < 0.65 ? 'tank' : 'bike', true);
+    if (!b.done || b.queue.length >= 2 || T.min < reserve) continue;
+    const r = Math.random();
+    if (b.type === 'barracks') train(b, r < 0.45 ? 'rifle' : r < 0.7 ? 'flame' : r < 0.88 ? 'sniper' : 'scout', true);
+    else if (b.type === 'hospital') { if (count('medic') < army.filter(u => UT[u.type].bio).length / 6) train(b, 'medic', true); }
+    else if (b.type === 'factory') train(b, r < 0.45 ? 'ltank' : r < 0.75 ? 'mtruck' : 'htank', true);
+    else if (b.type === 'harbor') train(b, r < 0.6 ? 'sboat' : 'destroyer', true);
     else if (b.type === 'helipad') train(b, 'heli', true);
   }
   // 방어
   if (A.threat && gameTime - A.threat.t < 6 && dist(A.threat.x, A.threat.y, A.home.x, A.home.y) < 26 * TILE) {
-    for (const u of army) if (u.order.type !== 'attack' && !u.target && (!A.attacking || dist(u.x, u.y, A.home.x, A.home.y) < 30 * TILE)) { if (u.sieged) continue; orderMove(u, A.threat.x, A.threat.y, true); }
+    for (const u of army) if (u.order.type !== 'attack' && !u.target && (!A.attacking || dist(u.x, u.y, A.home.x, A.home.y) < 30 * TILE)) orderMove(u, A.threat.x, A.threat.y, true);
   }
   // 공격
   const waveSize = A.wave0 + A.wave * A.waveInc;
   if (!A.attacking && gameTime > A.nextWaveAt && armySup >= waveSize) {
     A.attacking = true; A.wave++;
     const tgt = aiPickTarget();
-    if (tgt) for (const u of army) { if (u.sieged) { u.wantSiege = false; u.siegeT = 1.2; } orderMove(u, tgt.x, tgt.y, true); }
+    if (tgt) for (const u of army) orderMove(u, tgt.x, tgt.y, true);
   }
   if (A.attacking) {
-    const att = army.filter(u => dist(u.x, u.y, A.home.x, A.home.y) > 22 * TILE);
-    if (armySup < waveSize * 0.3 && gameTime - (A.lastRe || 0) > 5) {
-      A.attacking = false; A.nextWaveAt = gameTime + 70; for (const u of army) if (!u.sieged) orderMove(u, A.rally().x, A.rally().y);
-    } else {
-      // 목표 갱신
-      for (const u of army) if (u.order.type === 'idle' && !u.target && !u.sieged) { const tgt = aiPickTarget(u); if (tgt) orderMove(u, tgt.x, tgt.y, true); }
-    }
-  }
-  // 전차 자동 공성
-  for (const u of army) if (u.type === 'tank') {
-    if (u.siegeT > 0) continue;
-    let enemyNear = false; unitsNear(u.x, u.y, 11 * TILE, o => { if (o.team === 0 && o.hp > 0 && dist(o.x, o.y, u.x, u.y) < 11 * TILE && dist(o.x, o.y, u.x, u.y) > 3 * TILE) enemyNear = true; });
-    if (!enemyNear) for (const b of blds) if (b.team === 0 && distBldU(b, u) < 11 * TILE) { enemyNear = true; break; }
-    if (enemyNear && !u.sieged) { u.wantSiege = true; u.siegeT = 1.2; u.path = null; u.target = null; u.lastSiegeEnemy = gameTime; }
-    else if (enemyNear) u.lastSiegeEnemy = gameTime;
-    else if (u.sieged && gameTime - (u.lastSiegeEnemy || 0) > 4) { u.wantSiege = false; u.siegeT = 1.2; u.target = null; }
+    if (armySup < waveSize * 0.3) { A.attacking = false; A.nextWaveAt = gameTime + 60; for (const u of army) orderMove(u, A.rally().x, A.rally().y); }
+    else for (const u of army) if (u.order.type === 'idle' && !u.target) { const tgt = aiPickTarget(u); if (tgt) orderMove(u, tgt.x, tgt.y, true); }
   }
 }
 function distBldU(b, u) { return distBld(b, u); }
@@ -1112,7 +1173,7 @@ function aiPickTarget(from) {
   if (!best) for (const u of units) if (u.team === 0) { const d = dist(u.x, u.y, p.x, p.y); if (d < bd) { bd = d; best = u; } }
   return best;
 }
-function aiFindSpot(type, near) {
+function aiFindSpot(type, near, team = 1) {
   const t = BT[type];
   if (type === 'refinery') { let best = null, bd = 1e9; for (const r of res) if (r.kind === 'gas' && !r.ref && r.amount > 0) { const d = dist(r.x, r.y, near.x, near.y); if (d < bd && d < 12 * TILE) { bd = d; best = { x: r.tx, y: r.ty }; } } return best; }
   if (type === 'hq') {
@@ -1120,12 +1181,17 @@ function aiFindSpot(type, near) {
     for (const b of BASES) {
       if (blds.some(x => x.type === 'hq' && dist(x.x, x.y, b.x * TILE, b.y * TILE) < 8 * TILE)) continue;
       const d = dist(b.x * TILE, b.y * TILE, near.x, near.y); if (d > 40 * TILE) continue;
-      for (let oy = -3; oy <= 3; oy++) for (let ox = -3; ox <= 3; ox++) { const tx = Math.round(b.x - 2 + ox), ty = Math.round(b.y - 1.5 + oy); if (canPlace('hq', tx, ty, 1)) { const dd = d + Math.hypot(ox, oy) * 10; if (dd < bd) { bd = dd; best = { x: tx, y: ty }; } } }
+      for (let oy = -3; oy <= 3; oy++) for (let ox = -3; ox <= 3; ox++) { const tx = Math.round(b.x - 2 + ox), ty = Math.round(b.y - 1.5 + oy); if (canPlace('hq', tx, ty, team)) { const dd = d + Math.hypot(ox, oy) * 10; if (dd < bd) { bd = dd; best = { x: tx, y: ty }; } } }
     }
     return best;
   }
   const cx = Math.floor(near.x / TILE), cy = Math.floor(near.y / TILE);
-  // 광석 반대쪽으로
+  if (t.harbor) {
+    let best = null, bd = 1e9;
+    for (let y = cy - 16; y <= cy + 16; y++) for (let x = cx - 16; x <= cx + 16; x++) { if (!canPlace(type, x, y, team)) continue; const d = Math.hypot(x - cx, y - cy); if (d < bd) { bd = d; best = { x, y }; } }
+    return best;
+  }
+  // 자원 반대쪽으로
   const away = { x: 48 - cx, y: 48 - cy }; const al = Math.hypot(away.x, away.y) || 1;
   const ox = cx + away.x / al * 6, oy = cy + away.y / al * 6;
   for (let r = 0; r < 16; r++) {
@@ -1133,8 +1199,8 @@ function aiFindSpot(type, near) {
     for (let y = Math.floor(oy) - r; y <= oy + r; y++) for (let x = Math.floor(ox) - r; x <= ox + r; x++) {
       if (Math.max(Math.abs(x - Math.floor(ox)), Math.abs(y - Math.floor(oy))) !== r) continue;
       if (!rectFree(x - 1, y - 1, t.w + 2, t.h + 2)) continue;
-      if (res.some(m => m.amount > 0 && dist(m.x, m.y, (x + t.w / 2) * TILE, (y + t.h / 2) * TILE) < 4 * TILE)) continue;
-      if (canPlace(type, x, y, 1)) cands.push({ x, y });
+      if (res.some(m => !m.ref && dist(m.x, m.y, (x + t.w / 2) * TILE, (y + t.h / 2) * TILE) < 2.5 * TILE)) continue;
+      if (canPlace(type, x, y, team)) cands.push({ x, y });
     }
     if (cands.length) return cands[(Math.random() * cands.length) | 0];
   }
@@ -1144,7 +1210,7 @@ function rectFree(x0, y0, w, h) { for (let y = y0; y < y0 + h; y++) for (let x =
 
 function checkEnd() {
   if (gameOver) return;
-  const p = blds.some(b => b.team === 0), e = blds.some(b => b.team === 1);
+  const p = blds.some(b => b.team === 0 && b.type === 'hq'), e = blds.some(b => b.team === 1 && b.type === 'hq');
   if (!e || !p) {
     const winner = !e ? 0 : 1;
     if (NET && NET.role === 'host') { sendSnap(); netSend({ t: 'over', w: winner }); }
@@ -1157,7 +1223,7 @@ function showEnd(win, note) {
   const m = Math.floor(gameTime / 60), s = Math.floor(gameTime % 60); const T = teams[ME];
   document.getElementById('endTitle').textContent = win ? '승리' : '패배';
   document.getElementById('endTitle').style.color = win ? '#8fd0ff' : '#ff7d7d';
-  document.getElementById('endStats').innerHTML = (note ? note + '<br>' : '') + `작전 시간 ${m}분 ${String(s).padStart(2, '0')}초<br>생산한 유닛 ${T.made} · 잃은 유닛 ${T.lost}<br>처치 ${T.kills} · 채취한 자원 ${T.gathered}`;
+  document.getElementById('endStats').innerHTML = (note ? note + '<br>' : '') + `작전 시간 ${m}분 ${String(s).padStart(2, '0')}초<br>생산한 유닛 ${T.made} · 잃은 유닛 ${T.lost}<br>처치 ${T.kills} · 번 골드 ${Math.round(T.gathered)}`;
   setTimeout(() => document.getElementById('end').hidden = false, 1200);
 }
 
@@ -1242,7 +1308,7 @@ function cmdSmart(x, y, f, e) { const ids = selIds(); if (!ids.length) return; s
 function placeTile(w) {
   const t = BT[placing.type];
   let tx = Math.floor(w.x / TILE - t.w / 2 + 0.5), ty = Math.floor(w.y / TILE - t.h / 2 + 0.5);
-  if (placing.type === 'refinery') { let best = null, bd = 3 * TILE; for (const r of res) if (r.kind === 'gas') { const d = dist(r.x, r.y, w.x, w.y); if (d < bd) { bd = d; best = r; } } if (best) { tx = best.tx; ty = best.ty; } }
+  if (BT[placing.type].spot) { let best = null, bd = 4 * TILE; for (const r of res) if (r.kind === BT[placing.type].spot && !r.ref) { const d = dist(r.x, r.y, w.x, w.y); if (d < bd) { bd = d; best = r; } } if (best) { tx = best.tx; ty = best.ty; } }
   return { tx, ty };
 }
 function tryPlace(w, shift) {
@@ -1250,17 +1316,17 @@ function tryPlace(w, shift) {
   const wk = placing.worker;
   if (!alive(wk)) { placing = null; return; }
   if (!canPlace(placing.type, tx, ty, ME, wk)) { msg('여기에 건설할 수 없습니다.', '#ffb35c'); return; }
-  const T = BT[placing.type]; if (teams[ME].min < T.cost[0] || teams[ME].gas < T.cost[1]) { msg(teams[ME].min < T.cost[0] ? '광석이 부족합니다.' : '석유가 부족합니다.', '#ffb35c'); placing = null; return; }
+  const T = BT[placing.type]; if (teams[ME].min < T.cost[0] || teams[ME].gas < T.cost[1]) { msg(teams[ME].min < T.cost[0] ? '골드가 부족합니다.' : '석유가 부족합니다.', '#ffb35c'); placing = null; return; }
   sendCmd({ c: 'build', w: wk.id, t: placing.type, tx, ty });
   localClick({ k: 'click', x: (tx + BT[placing.type].w / 2) * TILE, y: (ty + BT[placing.type].h / 2) * TILE, life: 0.4, col: '#66ff99' });
-  if (!shift) { placing = null; buildMenu = false; }
+  if (!shift && placing.type !== 'wall') { placing = null; buildMenu = false; }
 }
 function startPlacing(type) {
   const ws = selection.filter(u => u.isUnit && u.type === 'worker' && u.team === ME);
   if (!ws.length) return;
   const T = BT[type];
   if (!reqMet(ME, T.req)) { msg(BT[T.req].name + '이(가) 필요합니다.', '#ffb35c'); return; }
-  if (teams[ME].min < T.cost[0]) { msg('광석이 부족합니다.', '#ffb35c'); return; }
+  if (teams[ME].min < T.cost[0]) { msg('골드가 부족합니다.', '#ffb35c'); return; }
   if (teams[ME].gas < T.cost[1]) { msg('석유가 부족합니다.', '#ffb35c'); return; }
   // 가장 가까운 일꾼(채취중이면 광석 안 든 일꾼 우선)
   const w = s2w(mouse.x, mouse.y);
@@ -1447,10 +1513,7 @@ function commandButtons() {
     out[1] = { key: 'S', label: '정지', icon: 'stop', act: () => sendCmd({ c: 'stop', ids: selIds(true) }) };
     out[2] = { key: 'A', label: '공격', icon: 'attack', act: () => { mode = 'attack'; } };
     out[3] = { key: 'H', label: '위치 사수', icon: 'hold', act: () => sendCmd({ c: 'hold', ids: selIds(true) }) };
-    if (ws.length) {
-      out[4] = { key: 'G', label: '채취', icon: 'gather', act: () => sendCmd({ c: 'gather', ids: selIds(true) }) };
-      out[6] = { key: 'B', label: '건설', icon: 'build', act: () => { buildMenu = true; } };
-    }
+    if (ws.length) out[6] = { key: 'B', label: '건설', icon: 'build', act: () => { buildMenu = true; } };
     if (units0.some(u => UT[u.type].stim) && teams[ME].stim) out[8] = { key: 'T', label: '전투 강화제', icon: 'stim', desc: '체력 10 소모, 10초간 공격·이동 속도 증가', act: () => sendCmd({ c: 'stim', ids: selIds(true) }) };
     if (units0.some(u => u.type === 'tank')) {
       const anyUn = units0.some(u => u.type === 'tank' && !u.sieged);
@@ -1464,7 +1527,7 @@ function commandButtons() {
   if (!b.done) { out[11] = { key: 'Escape', keyLabel: 'Esc', label: '건설 취소', icon: 'stop', act: () => sendCmd({ c: 'cancelB', ids: [b.id] }) }; return out; }
   if (T.trains) T.trains.forEach((t, i) => { const U = UT[t]; out[i] = { key: U.key, label: U.name, icon: 'u:' + t, cost: U.cost, sup: U.supply, enabled: reqMet(ME, U.req), req: U.req, desc: U.desc, act: () => sendCmd({ c: 'train', ids: same.map(x => x.id), t }) }; });
   if (T.research) T.research.forEach((r, i) => { const R = RS[r]; if (teams[ME][r]) return; out[i] = { key: R.key, label: R.name + ' 연구', icon: 'stim', cost: R.cost, enabled: !b.research, desc: R.desc, act: () => sendCmd({ c: 'research', ids: [b.id], r }) }; });
-  if (T.trains) out[8] = { key: 'Y', label: '집결 지점', icon: 'rally', desc: '우클릭으로도 지정 가능', act: () => { mode = 'rally'; } };
+  if (T.trains) out[11] = { key: 'Y', label: '집결 지점', icon: 'rally', desc: '우클릭으로도 지정 가능', act: () => { mode = 'rally'; } };
   return out;
 }
 function cardRect() { const bw = 70, bh = 58, gap = 6; const w = bw * 4 + gap * 3; return { x: SW - w - 14 - SAFE.r / UIS, y: SH - HUD_H + 16, bw, bh, gap }; }
@@ -1548,20 +1611,20 @@ function doCmd(team, c) {
 }
 
 // ================== 온라인 (방 코드 1대1) ==================
-const UTYPES = Object.keys(UT), BTYPES = Object.keys(BT), OTYPES = ['idle', 'move', 'amove', 'attack', 'gather', 'build', 'hold'];
+const UTYPES = Object.keys(UT), BTYPES = Object.keys(BT), OTYPES = ['idle', 'move', 'amove', 'attack', 'gather', 'build', 'hold', 'repair'];
 function netSend(o) { if (NET && NET.ws && NET.ws.readyState === 1) NET.ws.send(JSON.stringify(o)); }
 const R1 = v => Math.round(v);
 function makeSnap() {
   return {
     t: 'snap', gt: +gameTime.toFixed(2),
-    tm: teams.map(t => [t.min | 0, t.gas | 0, t.supUsed, t.supCap, t.stim ? 1 : 0, t.made, t.lost, t.kills, t.gathered]),
+    tm: teams.map(t => [t.min | 0, Math.round(t.income), t.supUsed, t.supCap, t.stim ? 1 : 0, t.made, t.lost, t.kills, t.gathered]),
     u: units.map(u => [u.id, UTYPES.indexOf(u.type), u.team, R1(u.x), R1(u.y), R1(u.angle * 100), Math.ceil(u.hp),
       (u.hidden ? 1 : 0) | (u.sieged ? 2 : 0) | (u.siegeT > 0 ? 4 : 0) | (u.wantSiege ? 8 : 0) | (u.carryType === 'gas' ? 16 : 0),
       OTYPES.indexOf(u.order.type), u.target ? u.target.id : 0, u.carry, u.kills, Math.max(0, R1((u.stimUntil - gameTime) * 10))]),
     b: blds.map(b => [b.id, BTYPES.indexOf(b.type), b.team, b.tx, b.ty, Math.ceil(b.hp), b.done ? 1 : 0, +b.progress.toFixed(3),
       b.queue.map(q => [UTYPES.indexOf(q.unit), +q.t.toFixed(1)]), b.rally && b.team === 1 ? [R1(b.rally.x), R1(b.rally.y)] : 0,
       b.research ? [b.research.id, +b.research.t.toFixed(1)] : 0, b.angle != null ? R1(b.angle * 100) : null]),
-    r: res.map(r => [r.id, r.kind === 'gas' ? 1 : 0, r.tx, r.ty, r.amount, r.ref ? r.ref.id : 0]),
+    r: res.map(r => [r.id, ['farm', 'gold', 'oil'].indexOf(r.kind), r.tx, r.ty, 0, r.ref ? r.ref.id : 0]),
     fx: netFx.splice(0).map(e => { const o = {}; for (const k in e) { const v = e[k]; o[k] = typeof v === 'number' ? Math.round(v * 100) / 100 : v; } return o; }),
     ev: netQueue.splice(0)
   };
@@ -1572,16 +1635,16 @@ function setBlock(e, bit, on) { for (let y = e.ty; y < e.ty + e.h; y++) for (let
 let firstSnap = true;
 function applySnap(s) {
   gameTime = s.gt;
-  s.tm.forEach((a, i) => Object.assign(teams[i], { min: a[0], gas: a[1], supUsed: a[2], supCap: a[3], stim: !!a[4], made: a[5], lost: a[6], kills: a[7], gathered: a[8] }));
+  s.tm.forEach((a, i) => Object.assign(teams[i], { min: a[0], income: a[1], supUsed: a[2], supCap: a[3], stim: !!a[4], made: a[5], lost: a[6], kills: a[7], gathered: a[8] }));
   const seen = new Set();
   for (const a of s.r) {
     let r = idMap.get(a[0]);
-    if (!r) { const kind = a[1] ? 'gas' : 'min', w = a[1] ? 2 : 1; r = { id: a[0], isRes: true, kind, tx: a[2], ty: a[3], w, h: w, x: (a[2] + w / 2) * TILE, y: (a[3] + w / 2) * TILE, amount: a[4], ref: null, v: (a[0] * 7.31) % 10, seen: false }; res.push(r); idMap.set(r.id, r); setBlock(r, R_BLOCK, true); }
+    if (!r) { const kind = ['farm', 'gold', 'oil'][a[1]], w = 2; r = { id: a[0], isRes: true, kind, tx: a[2], ty: a[3], w, h: w, x: (a[2] + w / 2) * TILE, y: (a[3] + w / 2) * TILE, amount: a[4], ref: null, v: (a[0] * 7.31) % 10, seen: false }; res.push(r); idMap.set(r.id, r); }
     r.amount = a[4]; r._ref = a[5]; seen.add(r.id);
   }
   for (const a of s.b) {
     let b = idMap.get(a[0]);
-    if (!b) { const type = BTYPES[a[1]], T = BT[type]; b = { id: a[0], isBld: true, type, team: a[2], tx: a[3], ty: a[4], w: T.w, h: T.h, x: (a[3] + T.w / 2) * TILE, y: (a[4] + T.h / 2) * TILE, maxhp: T.hp, queue: [], rally: null, research: null, seen: false, flash: 0 }; blds.push(b); idMap.set(b.id, b); setBlock(b, B_BLOCK, true); }
+    if (!b) { const type = BTYPES[a[1]], T = BT[type]; b = { id: a[0], isBld: true, type, team: a[2], tx: a[3], ty: a[4], w: T.w, h: T.h, x: (a[3] + T.w / 2) * TILE, y: (a[4] + T.h / 2) * TILE, maxhp: T.hp, queue: [], rally: null, research: null, seen: false, flash: 0 }; blds.push(b); idMap.set(b.id, b); setBlock(b, B_BLOCK, true); terrDirty = true; if (BT[type].spot) { const g = resAt(BT[type].spot, b.tx, b.ty); if (g) { g.ref = b; b.geyser = g; } } }
     if (a[5] < b.hp) b.flash = 0.1;
     b.hp = a[5]; b.done = !!a[6]; b.progress = a[7]; b.queue = a[8].map(q => ({ unit: UTYPES[q[0]], t: q[1] }));
     if (b.team === ME) b.rally = a[9] ? { x: a[9][0], y: a[9][1] } : null;
@@ -1598,8 +1661,8 @@ function applySnap(s) {
   }
   // 사라진 것 정리
   units = units.filter(u => { if (seen.has(u.id)) return true; u.dead = true; idMap.delete(u.id); return false; });
-  blds = blds.filter(b => { if (seen.has(b.id)) return true; b.dead = true; idMap.delete(b.id); setBlock(b, B_BLOCK, false); return false; });
-  res = res.filter(r => { if (seen.has(r.id)) return true; r.dead = true; idMap.delete(r.id); setBlock(r, R_BLOCK, false); return false; });
+  blds = blds.filter(b => { if (seen.has(b.id)) return true; b.dead = true; idMap.delete(b.id); setBlock(b, B_BLOCK, false); terrDirty = true; return false; });
+  res = res.filter(r => { if (seen.has(r.id)) return true; r.dead = true; idMap.delete(r.id); return false; });
   for (const u of units) { const t = idMap.get(u._tg); u.target = t && !t.dead ? t : null; }
   for (const r of res) { const b = idMap.get(r._ref); r.ref = b && b.isBld ? b : null; }
   for (const e of s.fx) effects.push(e);
@@ -1607,6 +1670,7 @@ function applySnap(s) {
   if (firstSnap) { firstSnap = false; const hq = blds.find(b => b.team === ME && b.type === 'hq'); if (hq) centerOn(hq.x, hq.y); }
 }
 function guestTick(dt) {
+  if (terrDirty) computeTerritory();
   const k = Math.min(1, dt * 10);
   for (const u of units) {
     if (u.nx === undefined) continue;
@@ -1654,7 +1718,8 @@ function startGuest() {
   clearViews();
   units = []; blds = []; res = []; effects = []; selection = []; groups = {}; messages = []; pings = []; lastAlert = null; gameOver = false; gameTime = 0;
   teams = [newTeam(), newTeam()]; AI = null; idMap.clear();
-  loadMap(); vis = new Uint8Array(N); explored = new Uint8Array(N); fogTimer = 0;
+  loadMap(); vis = new Uint8Array(N); explored = new Uint8Array(N); fogTimer = 0; terrOwner.fill(-1); terrDirty = true;
+  for (const [k, x, y] of MAP.res) { }
   viewHeightBase.v = DEFAULT_VH(); px.set({ viewHeight: viewHeightBase.v });
   const [hx, hy] = MAP.hqs[1]; centerOn((hx + 2) * TILE, (hy + 1.5) * TILE);
   mode = null; buildMenu = false; placing = null;
@@ -1801,6 +1866,36 @@ function patchFog(m) {
   return m;
 }
 const toon = (c, o = {}) => patchFog(new THREE.MeshToonMaterial({ color: c, gradientMap: GRAD, ...o }));
+const terrData = new Uint8Array(MW * MH * 4);
+const terrTex = new THREE.DataTexture(terrData, MW, MH, THREE.RGBAFormat);
+terrTex.minFilter = terrTex.magFilter = THREE.NearestFilter; terrTex.needsUpdate = true;
+const TERR_RGB = [[70, 130, 255], [235, 80, 60]];
+function onTerritory() {
+  for (let i = 0; i < MW * MH; i++) { const o = terrOwner[i]; const c = o < 0 ? [0, 0, 0] : TERR_RGB[o]; terrData[i * 4] = c[0]; terrData[i * 4 + 1] = c[1]; terrData[i * 4 + 2] = c[2]; terrData[i * 4 + 3] = o < 0 ? 0 : 255; }
+  terrTex.needsUpdate = true;
+}
+function terrainMaterial() {
+  const m = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: GRAD, vertexColors: true });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.fogTex = { value: fogTex }; sh.uniforms.terrTex = { value: terrTex };
+    sh.vertexShader = 'varying vec2 vFogUV;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      vec4 fwp = modelMatrix * vec4(transformed, 1.0); vFogUV = fwp.xz / ${MW}.0;`);
+    sh.fragmentShader = 'uniform sampler2D fogTex; uniform sampler2D terrTex; varying vec2 vFogUV;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', `
+      vec4 tc = texture2D(terrTex, vFogUV);
+      if (tc.a > 0.5) {
+        float e = 1.0 / ${MW}.0; vec2 f = fract(vFogUV * ${MW}.0); float bd = 0.0;
+        if (f.x < 0.14 && distance(texture2D(terrTex, vFogUV - vec2(e, 0.)).rgb, tc.rgb) > 0.1) bd = 1.0;
+        if (f.x > 0.86 && distance(texture2D(terrTex, vFogUV + vec2(e, 0.)).rgb, tc.rgb) > 0.1) bd = 1.0;
+        if (f.y < 0.14 && distance(texture2D(terrTex, vFogUV - vec2(0., e)).rgb, tc.rgb) > 0.1) bd = 1.0;
+        if (f.y > 0.86 && distance(texture2D(terrTex, vFogUV + vec2(0., e)).rgb, tc.rgb) > 0.1) bd = 1.0;
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, pow(tc.rgb, vec3(2.2)), 0.045 + bd * 0.65);
+      }
+      float fv = texture2D(fogTex, vFogUV).r; gl_FragColor.rgb *= 0.07 + 0.93 * fv;
+      #include <dithering_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'terrain';
+  return m;
+}
 const fxGroup = new THREE.Group(); scene.add(fxGroup);
 const viewHeightBase = { v: 16 };
 const px = createPixelPipeline(renderer, scene, cam3, { targetHeight: IS_TOUCH ? 340 : 430, minScale: IS_TOUCH ? 1 : 2, viewHeight: viewHeightBase.v, hideInNormalPass: [fxGroup], depthEdge: [.003, .006] });
@@ -1900,7 +1995,7 @@ function buildTerrain() {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geo.computeVertexNormals();
-  terrainMesh = new THREE.Mesh(geo, toon(0xffffff, { vertexColors: true }));
+  terrainMesh = new THREE.Mesh(geo, terrainMaterial());
   terrainMesh.receiveShadow = true; terrainMesh.castShadow = true;
   scene.add(terrainMesh);
   // 바깥 바닥
@@ -2005,7 +2100,7 @@ function mergeProto(root, team) {
   return root;
 }
 const modelsReady = new Promise((resolve, reject) => {
-  loader.load('ironfront2.glb', gltf => {
+  loader.load('ironfront3.glb', gltf => {
     for (const team of [0, 1]) for (const child of gltf.scene.children) {
       const o = mergeProto(child.clone(true), team); o.position.set(0, 0, 0); PROTO[team][child.name] = o;
     }
@@ -2016,7 +2111,7 @@ const modelsReady = new Promise((resolve, reject) => {
 // ---------- 화면 동기화 ----------
 const views = new Map();
 function makeView(e) {
-  let key = e.isUnit ? 'U_' + e.type : e.isBld ? 'B_' + e.type : (e.kind === 'gas' ? 'R_geyser' : 'R_mineral');
+  let key = e.isUnit ? 'U_' + e.type : e.isBld ? 'B_' + e.type : 'R_' + e.kind;
   const proto = PROTO[e.isRes ? 0 : e.team][key];
   const obj = proto.clone(true);
   obj.traverse(n => { n.userData.ent = e; });
@@ -2062,7 +2157,7 @@ function ghostFor(type) {
   fxGroup.add(g); return ghostCache[type] = g;
 }
 const H3 = (x, y) => heightAt(x / TILE, y / TILE);
-const UNIT_TOP = { worker: .85, rifle: .85, flame: .85, medic: .85, bike: 1.0, tank: 1.05, heli: 2.4 };
+const UNIT_TOP = { worker: .85, scout: .85, rifle: .85, sniper: .85, flame: .85, medic: .85, ltank: 1.0, mtruck: 1.1, htank: 1.2, sboat: .6, destroyer: 1.3, heli: 2.4 };
 const AIR_H = 1.7;
 
 function syncScene(dt) {
@@ -2080,7 +2175,8 @@ function syncScene(dt) {
     if (u.type === 'heli') { v.obj.rotation.z = 0; v.obj.rotation.x = moved ? 0 : 0; }
     v.obj.position.set(x, heightAt(x, z) + Math.abs(Math.sin(v.bob)) * .05 + hover, z);
     v.obj.rotation.y = -u.angle;
-    if (u.type === 'tank') {
+    if (UT[u.type].naval) v.obj.position.y = -0.16 + Math.sin(t * 2 + u.id) * .03;
+    if (v.turret) {
       const sg = u.sieged || (u.siegeT > 0 && u.wantSiege);
       if (v.legs) v.legs.visible = sg;
       if (v.turret) v.turret.rotation.y = -((u.turretA ?? u.angle) - u.angle);
@@ -2101,10 +2197,9 @@ function syncScene(dt) {
   }
   for (const r of res) {
     let v = views.get(r.id) || makeView(r); seen.add(r.id);
-    const show = explored[idx(r.tx, r.ty)] && !(r.kind === 'gas' && r.ref); v.obj.visible = !!show; if (!show) continue;
+    const show = explored[idx(r.tx, r.ty)] && !r.ref; v.obj.visible = !!show; if (!show) continue;
     const x = r.x / TILE, z = r.y / TILE;
     v.obj.position.set(x, tileLevel(r.tx, r.ty), z);
-    if (r.kind === 'min') { const s = .55 + .45 * Math.min(1, r.amount / 1500); v.obj.scale.set(1, s, 1); }
   }
   for (const [id, v] of views) if (!seen.has(id)) { scene.remove(v.obj); views.delete(id); }
 
@@ -2131,7 +2226,7 @@ function syncScene(dt) {
   if (placing && (placing.pos || (!IS_TOUCH && mouse.y < hudTop()))) {
     const w = placing.pos || s2w(mouse.x, mouse.y); const { tx, ty } = placeTile(w); const T = BT[placing.type];
     for (let y = ty; y < ty + T.h; y++) for (let x = tx; x < tx + T.w; x++) {
-      const ok = placing.type === 'refinery' ? canPlace('refinery', tx, ty, 0) : (inb(x, y) && !grid[idx(x, y)] && explored[idx(x, y)] && ttype[idx(x, y)] !== 3);
+      const ok = canPlace(placing.type, tx, ty, ME);
       const m = pool('tile', () => new THREE.Mesh(G_TILE, M_OK)); m.material = ok ? M_OK : M_BAD;
       m.position.set(x + .5, (inb(x, y) ? tileLevel(x, y) : 0) + .03, y + .5);
     }
@@ -2145,7 +2240,7 @@ function syncScene(dt) {
     if (e.k !== 'rubble' && e.k !== 'corpse' && e.k !== 'wreck') { const tx = Math.floor(ex), ty = Math.floor(ez); if (inb(tx, ty) && !vis[idx(tx, ty)]) continue; }
     const ey = H3(e.x, e.y);
     if (e.k === 'tracer' && seg < MAXSEG) {
-      const o = seg * 6; tp[o] = ex; tp[o + 1] = ey + .32 + (e.sa ? AIR_H : 0); tp[o + 2] = ez; tp[o + 3] = e.tx / TILE; tp[o + 4] = H3(e.tx, e.ty) + .3 + (e.ta ? AIR_H : 0); tp[o + 5] = e.ty / TILE;
+      const o = seg * 6; tp[o] = ex; tp[o + 1] = ey + .32 + (e.sa ? AIR_H : 0) + (e.sb || 0); tp[o + 2] = ez; tp[o + 3] = e.tx / TILE; tp[o + 4] = H3(e.tx, e.ty) + .3 + (e.ta ? AIR_H : 0); tp[o + 5] = e.ty / TILE;
       cc.set(e.col); for (let j = 0; j < 2; j++) { tc[o + j * 3] = cc.r; tc[o + j * 3 + 1] = cc.g; tc[o + j * 3 + 2] = cc.b; } seg++;
       const f = pool('flash', () => new THREE.Mesh(G_BALL, M_FLASH)); const s = (e.w || 1.5) * .035; f.scale.set(s, s, s); f.position.set(ex, ey + .32 + (e.sa ? AIR_H : 0), ez);
     } else if (e.k === 'boom') {
@@ -2247,7 +2342,7 @@ function drawIcon(key, x, y, size, team = ME) {
 }
 
 // ================== 렌더 (HUD) ==================
-const BLD_TOP = { hq: 2.0, depot: 1.6, refinery: 1.4, barracks: 1.4, academy: 1.3, factory: 1.5, turret: 1.0, helipad: 0.8 };
+const BLD_TOP = { hq: 2.4, farm: 1.0, mine: 1.0, pump: 1.4, house: 1.4, barracks: 1.4, hospital: 1.0, factory: 1.5, harbor: 1.6, helipad: 0.8, wall: 0.8, turret: 1.0 };
 function render() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.clearRect(0, 0, SW, SH);
@@ -2268,6 +2363,17 @@ function render() {
     if (!b.done) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(p.x - 25, p.y - 2, 50, 8); ctx.fillStyle = '#e8c45a'; ctx.fillRect(p.x - 24, p.y - 1, 48 * b.progress, 6); }
     if (b.team === ME && b.queue.length && b.done) { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(p.x - 20, p.y - 2, 40, 5); ctx.fillStyle = '#7fd0ff'; ctx.fillRect(p.x - 19, p.y - 1, 38 * b.queue[0].t / UT[b.queue[0].unit].time, 3); }
   }
+  ctx.font = `bold 13px ${FONT}`; ctx.textAlign = 'center';
+  for (const e of effects) {
+    if (e.k !== 'num') continue;
+    const tx = Math.floor(e.x / TILE), ty = Math.floor(e.y / TILE); if (!inb(tx, ty) || !vis[idx(tx, ty)]) continue;
+    const k = 1 - e.life / e.max;
+    const p = w2s(e.x / TILE, H3(e.x, e.y) + (e.ta ? AIR_H : 0) + (e.top ? 1.5 : 0.9) + k * 0.7, e.y / TILE);
+    ctx.globalAlpha = Math.min(1, e.life / e.max * 2);
+    ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 3; ctx.strokeText(e.n, p.x, p.y);
+    ctx.fillStyle = e.tm === ME ? '#ff8a7a' : '#ffe27a'; ctx.fillText(e.n, p.x, p.y);
+  }
+  ctx.globalAlpha = 1; ctx.textAlign = 'left';
   ctx.restore();
   if (mouse.down && mouse.drag) { ctx.strokeStyle = '#3cff7a'; ctx.lineWidth = 1; ctx.fillStyle = 'rgba(60,255,120,.08)'; const x = Math.min(mouse.sx, mouse.x), y = Math.min(mouse.sy, mouse.y), w = Math.abs(mouse.x - mouse.sx), h = Math.abs(Math.min(mouse.y, vh) - mouse.sy); ctx.fillRect(x, y, w, h); ctx.strokeRect(x + 0.5, y + 0.5, w, h); }
   drawTopBar();
@@ -2287,7 +2393,7 @@ function hpBar(x, y, w, f, team) {
 }
 function drawTopBar() {
   const t = teams[ME];
-  const items = [['min', Math.floor(t.min)], ['gas', Math.floor(t.gas)], ['sup', `${t.supUsed}/${t.supCap}`]];
+  const items = [['min', Math.floor(t.min)], ['inc', '+' + Math.round(t.income) + '/분'], ['sup', `${t.supUsed}/${t.supCap}`]];
   let x = SW - 14 - SAFE.r;
   ctx.font = `bold 16px ${FONT}`; ctx.textBaseline = 'middle';
   for (let i = items.length - 1; i >= 0; i--) {
@@ -2305,7 +2411,8 @@ function drawTopBar() {
   ctx.textBaseline = 'alphabetic';
 }
 function iconRes(g, k, x, y) {
-  if (k === 'min') { g.fillStyle = '#1d8fb8'; g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 6, y); g.lineTo(x, y + 7); g.lineTo(x - 6, y); g.closePath(); g.fill(); g.fillStyle = '#8be9ff'; g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 6, y); g.lineTo(x, y); g.closePath(); g.fill(); }
+  if (k === 'min') { g.fillStyle = '#c98a12'; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(x - 1, y - 1, 5.5, 0, 7); g.fill(); g.fillStyle = '#c98a12'; g.fillRect(x - 1.5, y - 4, 2.5, 7); }
+  else if (k === 'inc') { g.fillStyle = '#5fdc7a'; g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 6, y - 1); g.lineTo(x + 2, y - 1); g.lineTo(x + 2, y + 7); g.lineTo(x - 2, y + 7); g.lineTo(x - 2, y - 1); g.lineTo(x - 6, y - 1); g.closePath(); g.fill(); }
   else if (k === 'gas') { g.fillStyle = '#2d8a46'; g.beginPath(); g.arc(x, y + 1, 7, 0, 7); g.fill(); g.fillStyle = '#7dffa0'; g.beginPath(); g.arc(x - 2, y - 1, 3, 0, 7); g.fill(); }
   else { g.fillStyle = '#d7b450'; g.fillRect(x - 6, y - 6, 12, 12); g.fillStyle = '#8a6e22'; g.fillRect(x - 6, y - 1, 12, 2); }
 }
@@ -2332,7 +2439,8 @@ function drawHud() {
   const m = mmRect(); panel(m.x - 3, m.y - 3, m.w + 6, m.h + 6);
   ctx.imageSmoothingEnabled = false; ctx.drawImage(minimapBase, m.x, m.y, m.w, m.h);
   const sx = m.w / WPX, sy = m.h / HPX;
-  for (const r of res) if (r.seen || explored[idx(r.tx, r.ty)]) { ctx.fillStyle = r.kind === 'min' ? '#7fe3ff' : '#5ccf7a'; ctx.fillRect(m.x + r.tx * TILE * sx, m.y + r.ty * TILE * sy, Math.max(2, r.w * TILE * sx), Math.max(2, r.h * TILE * sy)); }
+  for (const r of res) if (!r.ref && (r.seen || explored[idx(r.tx, r.ty)])) { ctx.fillStyle = r.kind === 'farm' ? '#c9a15a' : r.kind === 'gold' ? '#ffd34d' : '#222'; ctx.fillRect(m.x + r.tx * TILE * sx, m.y + r.ty * TILE * sy, Math.max(2, r.w * TILE * sx), Math.max(2, r.h * TILE * sy)); }
+  { ctx.globalAlpha = 0.35; for (let y = 0; y < MH; y += 1) for (let x = 0; x < MW; x += 1) { const o = terrOwner[idx(x, y)]; if (o < 0) continue; ctx.fillStyle = o === 0 ? '#4c8dff' : '#ff4d4d'; ctx.fillRect(m.x + x * m.w / MW, m.y + y * m.h / MH, m.w / MW + .5, m.h / MH + .5); } ctx.globalAlpha = 1; }
   ctx.imageSmoothingEnabled = true; ctx.drawImage(fogCv, m.x, m.y, m.w, m.h);
   for (const b of blds) { if (b.team !== ME && !b.seen) continue; ctx.fillStyle = TEAM_COL[b.team]; ctx.fillRect(m.x + b.tx * TILE * sx, m.y + b.ty * TILE * sy, b.w * TILE * sx + 1, b.h * TILE * sy + 1); }
   for (const u of units) { if (u.hidden || !visibleTo0(u)) continue; ctx.fillStyle = selection.includes(u) ? '#fff' : TEAM_COL[u.team]; ctx.fillRect(m.x + u.x * sx - 1, m.y + u.y * sy - 1, 2.5, 2.5); }
@@ -2360,7 +2468,7 @@ function drawHud() {
   });
   if (hover && !IS_TOUCH) {
     const b = hover.b; const lines = [b.label + `  [${b.keyLabel || b.key}]`];
-    if (b.cost) lines.push(`광석 ${b.cost[0]}` + (b.cost[1] ? `  석유 ${b.cost[1]}` : '') + (b.sup ? `  보급 ${b.sup}` : ''));
+    if (b.cost) lines.push(`골드 ${b.cost[0]}` + (b.cost[1] ? `  석유 ${b.cost[1]}` : '') + (b.sup ? `  보급 ${b.sup}` : ''));
     if (b.enabled === false && b.req) lines.push(`필요: ${BT[b.req].name}`);
     if (b.desc) lines.push(b.desc);
     ctx.font = `${fs(13)}px ${FONT}`; const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 20; const h = lines.length * 19 + 12;
@@ -2393,7 +2501,7 @@ function drawInfo(ip) {
     const t = teams[ME]; const w = units.filter(u => u.team === ME && u.type === 'worker').length; const a = units.filter(u => u.team === ME && u.type !== 'worker').length;
     ctx.fillText(`공병 ${w}명 · 병력 ${a}기`, ip.x + 18, ip.y + 32);
     ctx.fillText('유닛을 드래그해서 선택하고, 우클릭으로 명령하세요.', ip.x + 18, ip.y + 58);
-    ctx.fillText('공병 선택 → B: 건설 메뉴  |  건물 선택 → 단축키로 생산', ip.x + 18, ip.y + 82);
+    ctx.fillText('공병 → B: 건설  |  밭·금광·유전에 자원 건물  |  적 코어를 부수면 승리', ip.x + 18, ip.y + 82);
     return;
   }
   if (sel.length === 1) {
@@ -2401,13 +2509,13 @@ function drawInfo(ip) {
     // 초상
     ctx.fillStyle = '#0a0f18'; ctx.fillRect(ip.x + 12, ip.y + 12, 140, 140); ctx.strokeStyle = '#2c3e5c'; ctx.strokeRect(ip.x + 12.5, ip.y + 12.5, 139, 139);
     const cx = ip.x + 82, cy = ip.y + 82;
-    drawIcon(e.isUnit ? 'U_' + e.type : e.isBld ? 'B_' + e.type : (e.kind === 'min' ? 'R_mineral' : 'R_geyser'), cx, cy, 112, e.isRes ? ME : e.team);
+    drawIcon(e.isUnit ? 'U_' + e.type : e.isBld ? 'B_' + e.type : 'R_' + e.kind, cx, cy, 112, e.isRes ? ME : e.team);
     const x = ip.x + 170;
     ctx.font = `bold ${fs(20)}px ${FONT}`; ctx.fillStyle = e.isRes ? '#bfe9ff' : TEAM_COL[e.team];
-    const name = e.isUnit ? UT[e.type].name : e.isBld ? BT[e.type].name : (e.kind === 'min' ? '광석' : (e.ref ? '정유 시설' : '유전'));
+    const name = e.isUnit ? UT[e.type].name : e.isBld ? BT[e.type].name : RES_NAME[e.kind];
     ctx.fillText(name + (e.isUnit && e.sieged ? ' (포격)' : '') + (e.isBld && !e.done ? ' (건설 중)' : ''), x, ip.y + 36);
     ctx.font = `${fs(14)}px ${FONT}`; ctx.fillStyle = '#aec0de';
-    if (e.isRes) { ctx.fillText(`남은 양: ${e.amount}`, x, ip.y + 64); return; }
+    if (e.isRes) { const B = BT[SPOT_BLD[e.kind]]; ctx.fillText(`${B.name}을(를) 지을 수 있음 · 골드 +${B.income}/분`, x, ip.y + 64); return; }
     ctx.fillText(`체력 ${Math.ceil(e.hp)} / ${e.maxhp}`, x, ip.y + 62);
     if (e.isUnit) {
       const T = UT[e.type];
@@ -2419,7 +2527,7 @@ function drawInfo(ip) {
     } else {
       const T = BT[e.type];
       if (!e.done) { bar(x, ip.y + 80, 260, e.progress, '#e8c45a'); ctx.fillStyle = '#aec0de'; ctx.fillText(`건설 진행 ${Math.floor(e.progress * 100)}%  (Esc: 취소)`, x, ip.y + 112); return; }
-      if (e.type === 'refinery' && e.geyser) ctx.fillText(`남은 석유: ${e.geyser.amount}`, x, ip.y + 86);
+      if (T.income) ctx.fillText(`골드 +${T.income}/분`, x, ip.y + 86);
       else if (T.supply) ctx.fillText(`보급 +${T.supply}`, x, ip.y + 86);
       else ctx.fillText(T.desc, x, ip.y + 86);
       if (e.team === ME && e.queue.length) {
@@ -2433,7 +2541,6 @@ function drawInfo(ip) {
         ctx.fillStyle = '#6f84a8'; ctx.font = `${fs(12)}px ${FONT}`; ctx.fillText('클릭하면 취소', x + 236, ip.y + 130);
       }
       if (e.research) { bar(x, ip.y + 108, 220, e.research.t / RS[e.research.id].time, '#ff7b7b'); ctx.fillStyle = '#aec0de'; ctx.fillText(RS[e.research.id].name + ' 연구 중', x, ip.y + 140); }
-      if (e.type === 'academy' && teams[ME].stim) { ctx.fillStyle = '#ff9a9a'; ctx.fillText('전투 강화제 연구 완료', x, ip.y + 140); }
     }
     return;
   }
